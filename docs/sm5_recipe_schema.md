@@ -285,7 +285,12 @@ capture/match_capture/export_as) is in the generated JSON. Key semantics:
 
 - An operand may use explicit `indices` OR shorthand immediates arrays
   (`immediates_u32` … `immediates_f64`), not both.
-- Shorthand entries are literals or variable names (resolved from recipe env).
+- Shorthand entries are literals or variable names (resolved from recipe env). A variable is
+  converted by value to the array's type: `cell: 4.0` in `immediates_f32` is `4.0f`, `shift: 16`
+  in `immediates_f32` is `16.0f`, `shift: 16` in `immediates_u32` is `16`. Integer arrays take
+  integers, bools and integral doubles in range; a value the array can't represent (`4.5` in
+  `immediates_u32`) fails the run. In match patterns a variable entry matches its converted value
+  only; a missing variable matches nothing.
 - `handle` resolves a declaration handle from an `add_resource` step (emit only)
   and requires an explicit `type`. Cannot be combined with `indices` or
   `immediates_*` arrays.
@@ -299,8 +304,13 @@ capture/match_capture/export_as) is in the generated JSON. Key semantics:
 - `capture` names the operand: in a match pattern it stores the matched operand
   under that name; in an emit operand it replays a previously captured operand
   (same-match first, then the cross-step global store). Explicit `indices`
-  replace captured index entries; typed immediates are ignored when capture
-  is present. `handle` overrides the first index entry but preserves subsequent
+  replace captured index entries position by position, resolved like any emit
+  index (literal, `capture:` of a captured index value, relative operand); an
+  `any: true` entry keeps the captured operand's entry at that position, so
+  `capture: view, indices: [{any: true}, {immediate_lo: 36}]` reads row 36 of
+  the captured cbuffer's register. `any: true` in an emit needs the operand's
+  `capture` (rejected at validation otherwise). Typed immediates are ignored
+  when capture is present. `handle` overrides the first index entry but preserves subsequent
   entries (e.g. cbuffer element_index). Conflicting sources
   (`handle`+`immediates_*`, `indices`+`immediates_*`) are rejected.
 - `match_capture` (match patterns only) constrains the match: the operand must

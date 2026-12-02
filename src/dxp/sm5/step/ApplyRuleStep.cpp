@@ -446,9 +446,9 @@ auto ExecuteSingleRuleImpl(std::vector<Instruction>& instructions, const std::st
     std::vector<MatchResult> guard_matches;
     if (!rule_model.match_patterns.empty()) {
       if (rule_model.match_patterns.size() > 1) {
-        guard_matches = CollectSequenceMatches(instructions, rule_model.match_patterns, MatchContext{ctx.captures, ctx.Declarations()});
+        guard_matches = CollectSequenceMatches(instructions, rule_model.match_patterns, MatchContext{ctx.captures, ctx.Declarations(), &ctx});
       } else {
-        guard_matches = CollectMatches(instructions, rule_model.match_patterns.front(), MatchContext{ctx.captures, ctx.Declarations()});
+        guard_matches = CollectMatches(instructions, rule_model.match_patterns.front(), MatchContext{ctx.captures, ctx.Declarations(), &ctx});
       }
     }
     if (!rule_model.match_patterns.empty() && guard_matches.empty()) {
@@ -508,9 +508,9 @@ auto ExecuteSingleRuleImpl(std::vector<Instruction>& instructions, const std::st
 
   std::vector<MatchResult> matches;
   if (rule_model.match_patterns.size() > 1) {
-    matches = CollectSequenceMatches(instructions, rule_model.match_patterns, MatchContext{ctx.captures, ctx.Declarations()});
+    matches = CollectSequenceMatches(instructions, rule_model.match_patterns, MatchContext{ctx.captures, ctx.Declarations(), &ctx});
   } else {
-    matches = CollectMatches(instructions, rule_model.match_patterns.front(), MatchContext{ctx.captures, ctx.Declarations()});
+    matches = CollectMatches(instructions, rule_model.match_patterns.front(), MatchContext{ctx.captures, ctx.Declarations(), &ctx});
   }
   const bool kMatchedRule = !matches.empty();
   if (!rule_name.empty()) {
@@ -692,7 +692,7 @@ auto ExecuteBlobStep(std::vector<Instruction>& program_instructions, const Apply
   const EmitBlob::Mode kDisposition = step.emit_blob.has_value() ? step.emit_blob->mode : EmitBlob::Mode::None;
 
   // 1. Window capture (match_mode selects among window matches)
-  auto matches = CollectWindowMatches(program_instructions, blob.match_start, blob.match_end, MatchContext{ctx.captures, ctx.Declarations()});
+  auto matches = CollectWindowMatches(program_instructions, blob.match_start, blob.match_end, MatchContext{ctx.captures, ctx.Declarations(), &ctx});
   const bool kMatched = !matches.empty();
   ctx.state[step.name] = kMatched;
   result.match_count = static_cast<uint32_t>(matches.size());
@@ -1399,6 +1399,14 @@ std::expected<void, std::string> Validate(const ApplyRuleStep& step, dxp::Valida
       const std::string opPath = emitPath + ".operands[" + std::to_string(oi) + "]";
       if (auto r = validateIndexForm(step.rule.emit_patterns[ei].operands[oi], opPath); !r) return r;
       if (auto r = validateIndexPatterns(step.rule.emit_patterns[ei].operands[oi].IndexPatterns(), opPath); !r) return r;
+      const auto& emit_operand = step.rule.emit_patterns[ei].operands[oi];
+      if (emit_operand.capture.empty()) {
+        for (size_t ii = 0; ii < emit_operand.indices.size(); ++ii) {
+          if (emit_operand.indices[ii].any) {
+            return std::unexpected(opPath + ".indices[" + std::to_string(ii) + "]: any: true in an emit keeps the captured operand's index, which needs the operand's capture");
+          }
+        }
+      }
     }
   }
 

@@ -3,13 +3,12 @@
 #include <iterator>
 #include <type_traits>
 #include "d3d11TokenizedProgramFormat.hpp"
+#include "dxp/sm5/step/common/Immediates.hpp"
 #include "dxp/sm5/step/common/Rule_impl.hpp"
 
 namespace dxp::sm5::step::common {
 using namespace dxp::sm5::model;
 namespace {
-constexpr uint32_t kBitsPerDword = 32U;
-constexpr uint64_t kU32Mask = 0xFFFFFFFFULL;
 auto ResolveEmit(EmitContext& context, const EmitPattern& emit, const std::string& path, std::string& error) -> Instruction;
 auto ResolveEmitBlobEntry(EmitContext& context, const std::string& blob_name, const std::string& path, std::string& error) -> std::vector<Instruction>;
 auto ResolveOperand(EmitContext& context, const OperandPattern& op, const std::string& path, std::string& error, size_t emit_operand_index) -> Operand;
@@ -454,15 +453,24 @@ auto ResolveOperand(EmitContext& context, const OperandPattern& op, const std::s
       operand.index_entries.push_back(std::move(idx));
     }
   } else if (!op.indices.empty()) {
-    if (!op.capture.empty()) {
-      operand.index_entries.clear();
-    }
+    // A captured operand with explicit indices: each entry replaces the captured one at its
+    // position, resolved like any emit index (literal, captured index value, variable, relative
+    // operand). `any: true` keeps the captured operand's entry, so a recipe can keep the captured
+    // register and change the element: `capture: view, indices: [{any: true}, {immediate_lo: 36}]`.
+    const std::vector<Operand::Index> captured_entries = std::move(operand.index_entries);
+    operand.index_entries.clear();
     for (size_t i = 0; i < op.indices.size(); ++i) {
       const std::string ip = path + ".indices[" + std::to_string(i) + "]";
-      Operand::Index idx;
-      idx.representation = static_cast<Operand::IndexRepresentation>(op.indices[i].representation);
-      idx.immediate_lo = op.indices[i].immediate_lo.value_or(0);
-      idx.immediate_hi = op.indices[i].immediate_hi.value_or(0);
+      if (op.indices[i].any) {
+        if (i >= captured_entries.size()) {
+          error = ip + ": any keeps the captured operand's index, which has only " + std::to_string(captured_entries.size()) + " index entries";
+          return {};
+        }
+        operand.index_entries.push_back(captured_entries[i]);
+        continue;
+      }
+      Operand::Index idx = ResolveOperandIndex(context, op.indices[i], ip, error);
+      if (!error.empty()) return {};
       operand.index_entries.push_back(std::move(idx));
     }
   }
@@ -591,39 +599,21 @@ auto ResolveOperandIndex(EmitContext& context, const OperandIndexPattern& patter
   }
   idx.immediate_lo = pattern.immediate_lo;
   idx.immediate_hi = pattern.immediate_hi;
-  // Variable-backed immediates: resolve from context variables (repeat params, env, etc.).
+  // Variable-backed immediates: resolve from context variables (repeat params, env, etc.), converted
+  // by value to the type of the typed immediates array the entry came from.
   if (!pattern.immediate_lo_variable.empty()) {
-    if (const auto* v = context.variables.FindVariable(pattern.immediate_lo_variable)) {
-      bool found = false;
-      std::visit(
-          [&found, &idx](const auto& pv) {
-            using T = std::decay_t<decltype(pv)>;
-            if constexpr (std::is_same_v<T, bool>) {
-              idx.immediate_lo = pv ? 1u : 0u;
-              found = true;
-            } else if constexpr (std::is_same_v<T, int32_t> || std::is_same_v<T, uint32_t>) {
-              idx.immediate_lo = static_cast<uint32_t>(pv);
-              found = true;
-            } else if constexpr (std::is_same_v<T, int64_t> || std::is_same_v<T, uint64_t>) {
-              idx.immediate_lo = static_cast<uint32_t>(pv);
-              idx.immediate_hi = static_cast<uint32_t>(pv >> 32);
-              found = true;
-            } else if constexpr (std::is_same_v<T, double>) {
-              const auto bits = static_cast<uint64_t>(pv);
-              idx.immediate_lo = static_cast<uint32_t>(bits);
-              idx.immediate_hi = static_cast<uint32_t>(bits >> 32);
-              found = true;
-            }
-          },
-          *v);
-      if (!found) {
-        error = path + ": variable '" + pattern.immediate_lo_variable + "' has unsupported type for immediate";
-        return {};
-      }
-    } else {
+    const auto* v = context.variables.FindVariable(pattern.immediate_lo_variable);
+    if (v == nullptr) {
       error = path + ": missing variable '" + pattern.immediate_lo_variable + "' for immediate";
       return {};
     }
+    ImmediateBits bits;
+    if (!ConvertVariableImmediate(*v, pattern.immediate_family, bits)) {
+      error = path + ": variable '" + pattern.immediate_lo_variable + "' can't be represented in its typed immediates array";
+      return {};
+    }
+    idx.immediate_lo = bits.lo;
+    if (bits.wide) idx.immediate_hi = bits.hi;
   }
   // capture: emit a previously captured index value (from a match's index capture).
   if (!pattern.capture.empty()) {
@@ -662,85 +652,6 @@ bool ValidateOperandRole(const Operand& operand, OperandRole expected_role, cons
     return false;
   }
   return true;
-}
-
-template <typename TD, typename TS>
-auto BitCastValue(TS v) -> TD {
-  static_assert(sizeof(TD) == sizeof(TS), "size mismatch");
-  TD r{};
-  std::memcpy(&r, &v, sizeof(r));
-  return r;
-}
-
-bool ResolveImmediateFromVariable(const std::string& path, const std::string& vn, const EmitContext& ctx, ImmediateFamily family, uint32_t& ol, uint32_t& oh, bool& hh, std::string& error) {
-  const auto* v = ctx.variables.FindVariable(vn);
-  if (v == nullptr) {
-    error = path + ": missing variable '" + vn + "'";
-    return false;
-  }
-  hh = false;
-
-  // The typed immediates array declares the target type (immediates_u32 -> 32-bit int, etc.);
-  // the variable's value is converted to that target, or the resolution fails clearly.
-  auto fail = [&]() {
-    error = path + ": variable '" + vn + "' type does not match its typed immediates array";
-    return false;
-  };
-  auto visit_primitive = [&](const auto& pv) -> bool {
-    using T = std::decay_t<decltype(pv)>;
-    if constexpr (std::is_same_v<T, bool> || std::is_same_v<T, int32_t> || std::is_same_v<T, uint32_t> || std::is_same_v<T, int64_t> || std::is_same_v<T, uint64_t> || std::is_same_v<T, double>) {
-      switch (family) {
-        case ImmediateFamily::U32:
-        case ImmediateFamily::I32: {
-          if constexpr (std::is_same_v<T, bool>) {
-            ol = pv ? 1U : 0U;
-            return true;
-          } else if constexpr (std::is_same_v<T, int32_t> || std::is_same_v<T, uint32_t>) {
-            ol = BitCastValue<uint32_t>(pv);
-            return true;
-          } else {
-            return fail();
-          }
-        }
-        case ImmediateFamily::U64:
-        case ImmediateFamily::I64: {
-          if constexpr (std::is_same_v<T, int64_t> || std::is_same_v<T, uint64_t>) {
-            auto r = BitCastValue<uint64_t>(pv);
-            ol = static_cast<uint32_t>(r & kU32Mask);
-            oh = static_cast<uint32_t>(r >> kBitsPerDword);
-            hh = true;
-            return true;
-          } else {
-            return fail();
-          }
-        }
-        case ImmediateFamily::F32: {
-          if constexpr (std::is_same_v<T, double> || std::is_same_v<T, float>) {
-            ol = BitCastValue<uint32_t>(static_cast<float>(pv));
-            return true;
-          } else {
-            return fail();
-          }
-        }
-        case ImmediateFamily::F64: {
-          if constexpr (std::is_same_v<T, double>) {
-            auto r = BitCastValue<uint64_t>(pv);
-            ol = static_cast<uint32_t>(r & kU32Mask);
-            oh = static_cast<uint32_t>(r >> kBitsPerDword);
-            hh = true;
-            return true;
-          } else {
-            return fail();
-          }
-        }
-        default:
-          return fail();
-      }
-    }
-    return fail();
-  };
-
-  return std::visit(visit_primitive, *v);
 }
 
 }  // namespace

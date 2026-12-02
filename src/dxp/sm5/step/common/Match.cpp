@@ -1,6 +1,7 @@
 #include "dxp/sm5/step/common/Match.hpp"
 #include "d3d11TokenizedProgramFormat.hpp"
 #include "dxp/sm5/Model_impl.hpp"
+#include "dxp/sm5/step/common/Immediates.hpp"
 #include "dxp/sm5/step/common/Rule_impl.hpp"
 
 namespace dxp::sm5::step::common {
@@ -327,6 +328,15 @@ auto MatchesOperandIndex(const Operand::Index& idx, const std::unordered_map<std
   if (static_cast<uint32_t>(idx.representation) != static_cast<uint32_t>(pattern.representation)) return false;
   if (pattern.immediate_lo.has_value() && idx.immediate_lo != pattern.immediate_lo) return false;
   if (pattern.immediate_hi.has_value() && idx.immediate_hi != pattern.immediate_hi) return false;
+  // A variable entry of a typed immediates array: the variable's value converted to the array's
+  // type (as an emit writes it). Unresolvable is a no-match, never a wildcard.
+  if (!pattern.immediate_lo_variable.empty()) {
+    const PrimitiveValue* value = context.variables != nullptr ? context.variables->FindVariable(pattern.immediate_lo_variable) : nullptr;
+    ImmediateBits bits;
+    if (value == nullptr || !ConvertVariableImmediate(*value, pattern.immediate_family, bits)) return false;
+    if (idx.immediate_lo != bits.lo) return false;
+    if (bits.wide && idx.immediate_hi != bits.hi) return false;
+  }
   if (!pattern.match_capture.empty()) {
     // Same-match equality first (a value captured earlier in this match), then
     // the cross-step global store (captured by a prior step).

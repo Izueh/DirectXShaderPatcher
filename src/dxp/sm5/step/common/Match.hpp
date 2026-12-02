@@ -12,6 +12,9 @@ using model::Operand;
 struct MatchContext {
   const CaptureStore& captures;
   const DeclarationIndex& declarations;
+  /// The recipe's variables, for variable entries of typed immediates arrays (`immediates_u32: [name]`).
+  /// Without them such an entry matches nothing.
+  const dxp::VariableStore* variables = nullptr;
 };
 
 struct MatchResult {

@@ -197,6 +197,7 @@ dxp_add_test(sm5_recipe_required_no_match_test "sm5_recipe_required_no_match_tes
 dxp_add_test(sm6_recipe_required_no_match_test "sm6_recipe_required_no_match_test.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/0x56C468C3.cs_6_6.cso")
 dxp_add_test(sm5_recipe_add_resource_tolerance_test "sm5_recipe_add_resource_tolerance_test.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/0x7AFF256C.ps_5_0.cso")
 dxp_add_test(sm5_recipe_element_index_variable_test "sm5_recipe_element_index_variable_test.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/0x7AFF256C.ps_5_0.cso")
+dxp_add_test(sm5_recipe_typed_variable_immediates_test "sm5_recipe_typed_variable_immediates_test.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/0x7AFF256C.ps_5_0.cso")
 dxp_add_test(sm5_reverse_bind_test "sm5_reverse_bind_test.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/0x7AFF256C.ps_5_0.cso")
 dxp_add_test(sm6_recipe_error_contract_test "sm6_recipe_error_contract_test.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/0x56C468C3.cs_6_6.cso")
 dxp_add_test(sm6_extract_value_test "sm6_extract_value_test.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/sm6_rule_patterns.cs_6_6.cso")
