@@ -5,6 +5,7 @@
 #include <glaze/glaze.hpp>
 #include "dxp/CBufferLayout_impl.hpp"
 #include "dxp/Condition_impl.hpp"
+#include "dxp/ExportTypes_impl.hpp"
 #include "dxp/sm6/ExecutionContext.hpp"
 #include "dxp/StepConcept.hpp"
 #include "dxp/StepResults.hpp"

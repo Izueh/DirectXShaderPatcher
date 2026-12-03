@@ -7,6 +7,7 @@
 #include <dxp/sm5/Model.hpp>
 #include <glaze/glaze.hpp>
 #include "d3d11TokenizedProgramFormat.hpp"
+#include "dxp/ExportTypes_impl.hpp"
 
 namespace glz {
 
@@ -29,22 +30,6 @@ struct meta<dxp::sm5::model::SelectionMode> {
       "mask", T::Mask,
       "swizzle", T::Swizzle,
       "select", T::Select);
-};
-
-template <>
-struct meta<dxp::sm5::model::InterpolationMode> {
-  using T = dxp::sm5::model::InterpolationMode;  // alias of dxp::InterpolationMode
-  // enumerate (not keys/value arrays) so the JSON schema lists the names.
-  static constexpr auto value = enumerate(
-      "undefined", T::Undefined,
-      "constant", T::Constant,
-      "linear", T::Linear,
-      "linear_centroid", T::LinearCentroid,
-      "linear_noperspective", T::LinearNoperspective,
-      "linear_noperspective_centroid", T::LinearNoperspectiveCentroid,
-      "linear_sample", T::LinearSample,
-      "linear_noperspective_sample", T::LinearNoperspectiveSample,
-      "invalid", T::Invalid);
 };
 
 template <>
