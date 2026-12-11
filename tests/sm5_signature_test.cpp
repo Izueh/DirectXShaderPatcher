@@ -3,6 +3,7 @@
 // shader written in HLSL, and a D3D12 pipeline (WARP, with the debug layer when it's installed) draws with a pixel
 // shader that a recipe gave SV_PrimitiveID.
 #include <d3d12.h>
+#include <d3d12shader.h>
 #include <d3dcompiler.h>
 #include <dxgi1_6.h>
 #include <windows.h>
@@ -12,24 +13,20 @@
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <initializer_list>
 #include <iostream>
+#include <optional>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "dxp/sm5/Recipe.hpp"
+#include "signature_test_util.hpp"
 
 using Microsoft::WRL::ComPtr;
+using namespace sigtest;
 
 namespace {
-
-int failures = 0;
-
-void Check(bool ok, const std::string& what) {
-  if (!ok) {
-    std::cerr << "FAIL: " << what << "\n";
-    ++failures;
-  }
-}
 
 // The shaders a recipe patches, and what FXC writes when HLSL declares the same elements
 constexpr const char* kSource = R"HLSL(
@@ -50,12 +47,33 @@ VSOut vbase(float3 p : POSITION, float2 uv : TEXCOORD0) { VSOut o; o.pos = float
 VSOut vids(float3 p : POSITION, float2 uv : TEXCOORD0, uint v : SV_VertexID, uint n : SV_InstanceID) { VSOut o; o.pos = float4(p, v + n); o.uv = uv; return o; }
 struct VSClip { float4 pos : SV_Position; float2 uv : TEXCOORD0; float2 clip : SV_ClipDistance0; };
 VSClip vclip(float3 p : POSITION, float2 uv : TEXCOORD0) { VSClip o; o.pos = float4(p, 1); o.uv = uv; o.clip = p.xy; return o; }
+struct VSRt { float4 pos : SV_Position; float2 uv : TEXCOORD0; uint rt : SV_RenderTargetArrayIndex; };
+VSRt vrt(float3 p : POSITION, float2 uv : TEXCOORD0) { VSRt o; o.pos = float4(p, 1); o.uv = uv; o.rt = 1; return o; }
+// A game shader with resources of its own, and the resources a recipe adds, declared in HLSL
+cbuffer Game : register(b0) { float4 game_tint; };
+Texture2D<float4> game_texture : register(t0);
+SamplerState game_sampler : register(s0);
+float4 textured(PSIn i) : SV_Target0 { return game_texture.Sample(game_sampler, i.uv) * game_tint; }
+#ifdef ADDED
+cbuffer added_constants : register(b4) { float exposure; float3 tint; uint frame; };
+Texture2D<float4> added_texture : register(ADDED_TEXTURE);
+SamplerComparisonState added_sampler : register(s3);
+ByteAddressBuffer added_raw : register(t8);
+StructuredBuffer<float2> added_structured : register(t9);
+RWTexture2D<float4> added_uav : register(u1);
+float4 textured_added(PSIn i) : SV_Target0 {
+  added_uav[uint2(i.pos.xy)] = 1;
+  return game_texture.Sample(game_sampler, i.uv) * game_tint + added_texture.SampleCmp(added_sampler, i.uv, 0.5) * exposure +
+         float4(tint, frame) + asfloat(added_raw.Load(0)) + added_structured[0].x;
+}
+#endif
 )HLSL";
 
-std::vector<uint8_t> Compile(const char* entry, const char* profile) {
+std::vector<uint8_t> Compile(const char* entry, const char* profile, const char* added_texture = nullptr) {
   ComPtr<ID3DBlob> code;
   ComPtr<ID3DBlob> errors;
-  if (FAILED(D3DCompile(kSource, std::strlen(kSource), "signature.hlsl", nullptr, nullptr, entry, profile, 0, 0, &code, &errors))) {
+  const D3D_SHADER_MACRO defines[] = {{"ADDED", "1"}, {"ADDED_TEXTURE", added_texture}, {nullptr, nullptr}};
+  if (FAILED(D3DCompile(kSource, std::strlen(kSource), "signature.hlsl", added_texture != nullptr ? defines : nullptr, nullptr, entry, profile, 0, 0, &code, &errors))) {
     std::cerr << "FXC: " << (errors ? static_cast<const char*>(errors->GetBufferPointer()) : entry) << "\n";
     std::exit(1);
   }
@@ -67,88 +85,6 @@ std::string Disassemble(const std::vector<uint8_t>& bytes) {
   ComPtr<ID3DBlob> blob;
   if (FAILED(D3DDisassemble(bytes.data(), bytes.size(), D3D_DISASM_DISABLE_DEBUG_INFO, nullptr, &blob)) || !blob) return {};
   return {static_cast<const char*>(blob->GetBufferPointer()), blob->GetBufferSize()};
-}
-
-bool Contains(const std::string& text, const std::string& part) { return text.find(part) != std::string::npos; }
-
-uint32_t Word(const std::vector<uint8_t>& bytes, size_t offset) {
-  uint32_t value = 0;
-  std::memcpy(&value, bytes.data() + offset, 4);
-  return value;
-}
-
-void SetWord(std::vector<uint8_t>& bytes, size_t offset, uint32_t value) { std::memcpy(bytes.data() + offset, &value, 4); }
-
-constexpr uint32_t FourCC(const char (&name)[5]) {
-  return uint32_t(uint8_t(name[0])) | (uint32_t(uint8_t(name[1])) << 8) | (uint32_t(uint8_t(name[2])) << 16) | (uint32_t(uint8_t(name[3])) << 24);
-}
-
-// A chunk's payload, or empty
-std::vector<uint8_t> Chunk(const std::vector<uint8_t>& container, uint32_t four_cc) {
-  const uint32_t count = Word(container, 28);
-  for (uint32_t i = 0; i < count; ++i) {
-    const uint32_t at = Word(container, 32 + (i * 4));
-    if (Word(container, at) == four_cc) return {container.begin() + at + 8, container.begin() + at + 8 + Word(container, at + 4)};
-  }
-  return {};
-}
-
-// Rebuild a container with one chunk changed
-std::vector<uint8_t> ChangeChunk(const std::vector<uint8_t>& input, uint32_t four_cc, const std::function<void(uint32_t&, std::vector<uint8_t>&)>& change) {
-  const uint32_t count = Word(input, 28);
-  std::vector<uint8_t> output(input.begin(), input.begin() + 32 + (count * 4));
-  for (uint32_t i = 0; i < count; ++i) {
-    const uint32_t at = Word(input, 32 + (i * 4));
-    uint32_t cc = Word(input, at);
-    std::vector<uint8_t> data(input.begin() + at + 8, input.begin() + at + 8 + Word(input, at + 4));
-    if (cc == four_cc) change(cc, data);
-    SetWord(output, 32 + (i * 4), static_cast<uint32_t>(output.size()));
-    const size_t start = output.size();
-    output.resize(start + 8);
-    SetWord(output, start, cc);
-    SetWord(output, start + 4, static_cast<uint32_t>(data.size()));
-    output.insert(output.end(), data.begin(), data.end());
-  }
-  SetWord(output, 24, static_cast<uint32_t>(output.size()));
-  return output;  // the hash is stale; DXP doesn't check it and rewrites it
-}
-
-struct Element {
-  std::string name;
-  uint32_t index, system_value, component_type, register_index, mask, rw;
-  bool operator==(const Element&) const = default;
-};
-
-std::ostream& operator<<(std::ostream& out, const Element& e) {
-  return out << e.name << e.index << " sv" << e.system_value << " type" << e.component_type << " r" << e.register_index << " mask" << e.mask << " rw" << e.rw;
-}
-
-// An independent reader of the three signature layouts
-std::vector<Element> Signature(const std::vector<uint8_t>& container, bool input) {
-  for (const auto& [kind, stride, prefix] : {std::tuple{FourCC(input ? "ISGN" : "OSGN"), 24U, 0U}, std::tuple{FourCC(input ? "ISG1" : "OSG1"), 32U, 4U}, std::tuple{FourCC("OSG5"), 28U, 4U}}) {
-    const auto data = Chunk(container, kind);
-    if (data.empty()) continue;
-    std::vector<Element> elements;
-    for (uint32_t i = 0; i < Word(data, 0); ++i) {
-      const size_t at = Word(data, 4) + (i * stride) + prefix;
-      const uint32_t masks = Word(data, at + 20);
-      elements.push_back({reinterpret_cast<const char*>(data.data() + Word(data, at)), Word(data, at + 4), Word(data, at + 8), Word(data, at + 12),
-                          Word(data, at + 16), masks & 0xFF, (masks >> 8) & 0xFF});
-    }
-    return elements;
-  }
-  return {};
-}
-
-void CheckSignature(const std::vector<uint8_t>& patched, const std::vector<uint8_t>& reference, bool input, const std::string& what) {
-  const auto got = Signature(patched, input);
-  const auto want = Signature(reference, input);
-  const bool same = got == want;
-  Check(same, what + ": the " + (input ? "input" : "output") + " signature differs from FXC's");
-  if (!same) {
-    for (const auto& e : got) std::cerr << "  got  " << e << "\n";
-    for (const auto& e : want) std::cerr << "  want " << e << "\n";
-  }
 }
 
 uint32_t StatDeclarations(const std::vector<uint8_t>& container) { return Word(Chunk(container, FourCC("STAT")), 12); }
@@ -224,125 +160,104 @@ steps:
             - { type: temp, handle: { name: scratch }, components: { selection_mode: swizzle, value: xxxx } }
 )YAML";
 
-#define CHECK_HR(x)                                                                                                                    \
-  do {                                                                                                                                 \
-    const HRESULT hr_ = (x);                                                                                                           \
-    if (FAILED(hr_)) {                                                                                                                 \
-      std::cerr << "FAIL: 0x" << std::hex << static_cast<unsigned>(hr_) << std::dec << " at " << #x << " (line " << __LINE__ << ")\n"; \
-      return 2;                                                                                                                        \
-    }                                                                                                                                  \
-  } while (0)
+}  // namespace
 
-// Draws a triangle on each pixel of a 2x1 target and reads what the pixel shader wrote. 0 ok, 1 no device.
-int Draw(const std::vector<uint8_t>& vs, const std::vector<uint8_t>& ps, float (&pixels)[2][4]) {
-  ComPtr<ID3D12Debug> debug;
-  if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&debug)))) debug->EnableDebugLayer();
-  ComPtr<IDXGIFactory4> factory;
-  CHECK_HR(CreateDXGIFactory2(0, IID_PPV_ARGS(&factory)));
-  ComPtr<IDXGIAdapter> adapter;
-  if (FAILED(factory->EnumWarpAdapter(IID_PPV_ARGS(&adapter)))) return 1;
-  ComPtr<ID3D12Device> device;
-  if (FAILED(D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&device)))) return 1;
-  ComPtr<ID3D12InfoQueue> messages;
-  device.As(&messages);
+// A resource binding as the D3D reflection API reads it from RDEF
+struct Bound {
+  D3D_SHADER_INPUT_TYPE type;
+  UINT bind_point, bind_count, flags;
+  D3D_RESOURCE_RETURN_TYPE return_type;
+  D3D_SRV_DIMENSION dimension;
+  UINT samples, space, id;
+  bool operator==(const Bound&) const = default;
+};
 
-  D3D12_ROOT_SIGNATURE_DESC root_desc{0, nullptr, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_NONE};
-  ComPtr<ID3DBlob> blob;
-  ComPtr<ID3DBlob> error;
-  CHECK_HR(D3D12SerializeRootSignature(&root_desc, D3D_ROOT_SIGNATURE_VERSION_1, &blob, &error));
-  ComPtr<ID3D12RootSignature> root;
-  CHECK_HR(device->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(), IID_PPV_ARGS(&root)));
-  D3D12_GRAPHICS_PIPELINE_STATE_DESC pipeline{};
-  pipeline.pRootSignature = root.Get();
-  pipeline.VS = {vs.data(), vs.size()};
-  pipeline.PS = {ps.data(), ps.size()};
-  pipeline.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
-  pipeline.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
-  pipeline.BlendState.RenderTarget[0].RenderTargetWriteMask = 0xF;
-  pipeline.SampleMask = ~0U;
-  pipeline.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-  pipeline.NumRenderTargets = 1;
-  pipeline.RTVFormats[0] = DXGI_FORMAT_R32G32B32A32_FLOAT;
-  pipeline.SampleDesc.Count = 1;
-  ComPtr<ID3D12PipelineState> pso;
-  const HRESULT created = device->CreateGraphicsPipelineState(&pipeline, IID_PPV_ARGS(&pso));
-  if (FAILED(created)) {
-    std::cerr << "FAIL: the pipeline with the patched pixel shader was rejected (0x" << std::hex << static_cast<unsigned>(created) << std::dec << ")\n";
-    return 3;
-  }
-
-  D3D12_HEAP_PROPERTIES defaults{D3D12_HEAP_TYPE_DEFAULT};
-  D3D12_RESOURCE_DESC target_desc{D3D12_RESOURCE_DIMENSION_TEXTURE2D, 0, 2, 1, 1, 1, DXGI_FORMAT_R32G32B32A32_FLOAT, {1, 0}, D3D12_TEXTURE_LAYOUT_UNKNOWN, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET};
-  D3D12_CLEAR_VALUE clear{DXGI_FORMAT_R32G32B32A32_FLOAT, {-1, -1, -1, -1}};
-  ComPtr<ID3D12Resource> target;
-  CHECK_HR(device->CreateCommittedResource(&defaults, D3D12_HEAP_FLAG_NONE, &target_desc, D3D12_RESOURCE_STATE_RENDER_TARGET, &clear, IID_PPV_ARGS(&target)));
-  D3D12_HEAP_PROPERTIES readback_heap{D3D12_HEAP_TYPE_READBACK};
-  D3D12_RESOURCE_DESC buffer{D3D12_RESOURCE_DIMENSION_BUFFER, 0, 256, 1, 1, 1, DXGI_FORMAT_UNKNOWN, {1, 0}, D3D12_TEXTURE_LAYOUT_ROW_MAJOR};
-  ComPtr<ID3D12Resource> readback;
-  CHECK_HR(device->CreateCommittedResource(&readback_heap, D3D12_HEAP_FLAG_NONE, &buffer, D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&readback)));
-  D3D12_DESCRIPTOR_HEAP_DESC rtv_desc{D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 1};
-  ComPtr<ID3D12DescriptorHeap> rtv_heap;
-  CHECK_HR(device->CreateDescriptorHeap(&rtv_desc, IID_PPV_ARGS(&rtv_heap)));
-  device->CreateRenderTargetView(target.Get(), nullptr, rtv_heap->GetCPUDescriptorHandleForHeapStart());
-
-  ComPtr<ID3D12CommandAllocator> allocator;
-  CHECK_HR(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&allocator)));
-  ComPtr<ID3D12GraphicsCommandList> list;
-  CHECK_HR(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator.Get(), pso.Get(), IID_PPV_ARGS(&list)));
-  const auto rtv = rtv_heap->GetCPUDescriptorHandleForHeapStart();
-  list->ClearRenderTargetView(rtv, clear.Color, 0, nullptr);
-  list->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
-  const D3D12_VIEWPORT viewport{0, 0, 2, 1, 0, 1};
-  const D3D12_RECT scissor{0, 0, 2, 1};
-  list->RSSetViewports(1, &viewport);
-  list->RSSetScissorRects(1, &scissor);
-  list->SetGraphicsRootSignature(root.Get());
-  list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-  list->DrawInstanced(6, 1, 0, 0);
-  D3D12_RESOURCE_BARRIER barrier{};
-  barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-  barrier.Transition = {target.Get(), 0, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_COPY_SOURCE};
-  list->ResourceBarrier(1, &barrier);
-  D3D12_TEXTURE_COPY_LOCATION from{target.Get(), D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX};
-  D3D12_TEXTURE_COPY_LOCATION to{readback.Get(), D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT};
-  to.PlacedFootprint.Footprint = {DXGI_FORMAT_R32G32B32A32_FLOAT, 2, 1, 1, 256};
-  list->CopyTextureRegion(&to, 0, 0, 0, &from, nullptr);
-  CHECK_HR(list->Close());
-  ComPtr<ID3D12CommandQueue> queue;
-  D3D12_COMMAND_QUEUE_DESC queue_desc{};
-  CHECK_HR(device->CreateCommandQueue(&queue_desc, IID_PPV_ARGS(&queue)));
-  ID3D12CommandList* lists[] = {list.Get()};
-  queue->ExecuteCommandLists(1, lists);
-  ComPtr<ID3D12Fence> fence;
-  CHECK_HR(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence)));
-  queue->Signal(fence.Get(), 1);
-  const HANDLE event = CreateEvent(nullptr, FALSE, FALSE, nullptr);
-  fence->SetEventOnCompletion(1, event);
-  WaitForSingleObject(event, 10000);
-  CloseHandle(event);
-  float* mapped = nullptr;
-  CHECK_HR(readback->Map(0, nullptr, reinterpret_cast<void**>(&mapped)));
-  std::memcpy(pixels, mapped, sizeof(pixels));
-  readback->Unmap(0, nullptr);
-
-  int problems = 0;
-  if (messages) {
-    for (UINT64 i = 0; i < messages->GetNumStoredMessages(); ++i) {
-      SIZE_T length = 0;
-      messages->GetMessage(i, nullptr, &length);
-      std::vector<char> storage(length);
-      auto* message = reinterpret_cast<D3D12_MESSAGE*>(storage.data());
-      messages->GetMessage(i, message, &length);
-      if (message->Severity <= D3D12_MESSAGE_SEVERITY_WARNING) {
-        std::cerr << "debug layer: " << message->pDescription << "\n";
-        ++problems;
-      }
-    }
-  }
-  return problems == 0 ? 0 : 5;
+ComPtr<ID3D12ShaderReflection> Reflect(const std::vector<uint8_t>& bytes) {
+  ComPtr<ID3D12ShaderReflection> reflection;
+  if (bytes.empty() || FAILED(D3DReflect(bytes.data(), bytes.size(), IID_PPV_ARGS(&reflection)))) return nullptr;
+  return reflection;
 }
 
-}  // namespace
+std::optional<Bound> Binding(ID3D12ShaderReflection* reflection, const char* name) {
+  D3D12_SHADER_INPUT_BIND_DESC desc{};
+  if (reflection == nullptr || FAILED(reflection->GetResourceBindingDescByName(name, &desc))) return std::nullopt;
+  return Bound{desc.Type, desc.BindPoint, desc.BindCount, desc.uFlags, desc.ReturnType, desc.Dimension, desc.NumSamples, desc.Space, desc.uID};
+}
+
+// Each named resource is bound in the patched shader exactly as in FXC's. SM5.1 range ids are labels the code and
+// RDEF share, numbered in declaration order (DXP declares its resources ahead of the game's): instead of FXC's, each
+// RDEF id must be the one the declaration of that space and register has in the code.
+void CheckBindings(const std::vector<uint8_t>& patched, const std::vector<uint8_t>& reference, std::initializer_list<const char*> names, const std::string& what) {
+  const auto got = Reflect(patched);
+  const auto want = Reflect(reference);
+  Check(got != nullptr, what + ": D3DReflect reads the patched shader");
+  const std::string text = Disassemble(patched);
+  const bool sm51 = Contains(text, "_5_1");
+  for (const char* name : names) {
+    auto a = Binding(got.Get(), name);
+    auto b = Binding(want.Get(), name);
+    if (sm51 && a && b) {
+      const bool uav = a->type == D3D_SIT_UAV_RWTYPED || a->type == D3D_SIT_UAV_RWSTRUCTURED || a->type == D3D_SIT_UAV_RWBYTEADDRESS || a->type == D3D_SIT_UAV_APPEND_STRUCTURED || a->type == D3D_SIT_UAV_CONSUME_STRUCTURED || a->type == D3D_SIT_UAV_RWSTRUCTURED_WITH_COUNTER;
+      const char* prefix = a->type == D3D_SIT_CBUFFER ? "CB" : a->type == D3D_SIT_SAMPLER ? "S"
+                                                           : uav                          ? "U"
+                                                                                          : "T";
+      const std::string range = prefix + std::to_string(a->id) + "[" + std::to_string(a->bind_point) + ":" + std::to_string(a->bind_point) + "]";
+      const size_t at = text.find(range);
+      const size_t line_end = at == std::string::npos ? at : text.find('\n', at);
+      const bool declared = at != std::string::npos && text.substr(at, line_end - at).find("space=" + std::to_string(a->space)) != std::string::npos;
+      Check(declared, what + ": " + name + "'s range id is its declaration's (" + range + ", space " + std::to_string(a->space) + ")");
+      a->id = b->id = 0;
+    }
+    const bool same = a.has_value() && b.has_value() && *a == *b;
+    Check(same, what + ": " + name + " is bound as FXC binds it");
+    if (!same && a && b) {
+      std::cerr << "  got  type " << a->type << " t" << a->bind_point << " x" << a->bind_count << " flags " << a->flags << " ret " << a->return_type << " dim " << a->dimension
+                << " samples " << a->samples << " space " << a->space << " id " << a->id << "\n";
+      std::cerr << "  want type " << b->type << " t" << b->bind_point << " x" << b->bind_count << " flags " << b->flags << " ret " << b->return_type << " dim " << b->dimension
+                << " samples " << b->samples << " space " << b->space << " id " << b->id << "\n";
+    }
+  }
+}
+
+uint32_t Features(const std::vector<uint8_t>& container) {
+  const auto data = Chunk(container, FourCC("SFI0"));
+  return data.size() >= 4 ? Word(data, 0) : 0;
+}
+
+// The recipe for the resources `textured_added` declares in HLSL
+std::string AddedResources(const std::string& texture) {
+  return R"YAML(version: 1
+upgrade_to_sm51: auto
+steps:
+  - kind: add_resource
+    name: add
+    update_metadata: true
+    cbuffers:
+      - handle: added_constants
+        register_index: 4
+        fields:
+          - { name: exposure, type: F32 }
+          - { name: tint, type: F32, width: 3 }
+          - { name: frame, type: U32 }
+    textures:
+      - { handle: added_texture, )YAML"
+         + texture + R"YAML(, dimension: texture2d }
+    samplers:
+      - { handle: added_sampler, register_index: 3, mode: comparison }
+    raw_resources:
+      - { handle: added_raw, register_index: 8 }
+    structured_resources:
+      - { handle: added_structured, register_index: 9, stride: 8 }
+    uavs:
+      - { handle: added_uav, register_index: 1, kind: typed, dimension: texture2d }
+  - kind: apply_rule
+    name: touch
+    rewrite_mode: before_last_return
+    rule:
+      emit:
+        - opcode: nop
+)YAML";
+}
 
 int main() {
   const auto base = Compile("base", "ps_5_0");
@@ -456,7 +371,6 @@ int main() {
     CheckRejected(Declare("    inputs:\n      - { handle: vid, semantic_name: SV_VertexID }\n"), base, "can't be added", "SV_VertexID in a pixel shader");
     CheckRejected(Declare("    inputs:\n      - { handle: p, semantic_name: SV_PrimitiveID, comp_type: F32 }\n"), base, "fixed component type", "SV_PrimitiveID as F32");
     CheckRejected(Declare("    inputs:\n      - { handle: p, semantic_name: SV_PrimitiveID, interpolation: linear_centroid }\n"), base, "constant", "an interpolated SV_PrimitiveID");
-    CheckRejected(Declare("    outputs:\n      - { handle: rt, semantic_name: SV_RenderTargetArrayIndex }\n"), vbase, "can't be added", "SV_RenderTargetArrayIndex from a vertex shader");
     CheckRejected(Declare("    inputs:\n      - { handle: nameless }\n"), base, "semantic_name", "update_metadata without a semantic");
     CheckRejected("version: 1\nsteps:\n  - kind: add_resource\n    name: add\n    inputs:\n      - { handle: p, semantic_name: SV_PrimitiveID }\n", base, "update_metadata", "a semantic without update_metadata");
     const auto stripped = ChangeChunk(base, FourCC("ISGN"), [](uint32_t& cc, std::vector<uint8_t>&) { cc = FourCC("XXXX"); });
@@ -468,6 +382,72 @@ int main() {
     const auto skipped = Patch(Declare("    inputs:\n      - { handle: dup, semantic_name: TEXCOORD }\n", false), base, "required: false");
     Check(Signature(skipped.output_bytes, true) == Signature(base, true), "required: false: the signature is unchanged");
     Check(!Contains(Disassemble(skipped.output_bytes), "v3"), "required: false: no declaration is left behind");
+  }
+
+  // 7. Resources: update_metadata describes each added resource in RDEF as FXC describes the same HLSL resource,
+  //    and leaves the game's own as they were
+  {
+    const auto textured = Compile("textured", "ps_5_0");
+    const auto names = {"added_constants", "added_texture", "added_sampler", "added_raw", "added_structured", "added_uav", "Game", "game_texture", "game_sampler"};
+    const auto patched = Patch(AddedResources("register_index: 7"), textured, "resources (5.0)");
+    CheckBindings(patched.output_bytes, Compile("textured_added", "ps_5_0", "t7"), names, "resources (5.0)");
+    // The cbuffer's variables and their types
+    if (const auto reflection = Reflect(patched.output_bytes)) {
+      auto* constants = reflection->GetConstantBufferByName("added_constants");
+      D3D12_SHADER_BUFFER_DESC buffer{};
+      Check(SUCCEEDED(constants->GetDesc(&buffer)) && buffer.Variables == 3 && buffer.Size == 32, "resources (5.0): added_constants has 3 variables in 32 bytes");
+      for (const auto& [name, offset, size, type_name, columns] : {std::tuple{"exposure", 0U, 4U, "float", 1U}, std::tuple{"tint", 4U, 12U, "float3", 3U}, std::tuple{"frame", 16U, 4U, "dword", 1U}}) {
+        auto* variable = constants->GetVariableByName(name);
+        D3D12_SHADER_VARIABLE_DESC desc{};
+        D3D12_SHADER_TYPE_DESC type{};
+        const bool read = SUCCEEDED(variable->GetDesc(&desc)) && SUCCEEDED(variable->GetType()->GetDesc(&type));
+        Check(read && desc.StartOffset == offset && desc.Size == size && type.Columns == columns && type.Name != nullptr && std::string(type.Name) == type_name,
+              std::string("resources (5.0): variable ") + name);
+      }
+    }
+    // u1 from a pixel shader needs no feature; the declarations were all counted
+    Check(Features(patched.output_bytes) == Features(textured), "resources (5.0): SFI0 unchanged");
+
+    // 5.1: a texture in space 7 makes the output SM5.1, and RDEF moves to the 5.1 layout: every binding (the game's
+    // too) with its space and range id as FXC numbers them
+    const auto upgraded = Patch(AddedResources("register_index: 3, space: 7"), textured, "resources (5.1)");
+    CheckBindings(upgraded.output_bytes, Compile("textured_added", "ps_5_1", "t3, space7"), names, "resources (5.1)");
+
+    // An SM5.1 input keeps its RDEF (it used to be dropped), range ids following the declarations
+    const auto input51 = Compile("textured", "ps_5_1");
+    const auto kept = Patch(Declare("    inputs:\n      - { handle: face, semantic_name: SV_IsFrontFace }\n"), input51, "SM5.1 input");
+    CheckBindings(kept.output_bytes, input51, {"Game", "game_texture", "game_sampler"}, "SM5.1 input");
+
+    // A shader whose reflection was stripped gets an RDEF with the added resources only
+    ComPtr<ID3DBlob> stripped;
+    D3DStripShader(textured.data(), textured.size(), D3DCOMPILER_STRIP_REFLECTION_DATA, &stripped);
+    const auto* stripped_bytes = static_cast<const uint8_t*>(stripped->GetBufferPointer());
+    const std::vector<uint8_t> no_rdef(stripped_bytes, stripped_bytes + stripped->GetBufferSize());
+    Check(Chunk(no_rdef, FourCC("RDEF")).empty(), "stripped: no RDEF to begin with");
+    const auto created = Patch(AddedResources("register_index: 7"), no_rdef, "stripped");
+    CheckBindings(created.output_bytes, Compile("textured_added", "ps_5_0", "t7"), {"added_constants", "added_texture", "added_uav"}, "stripped");
+    Check(!Binding(Reflect(created.output_bytes).Get(), "game_texture").has_value(), "stripped: the game's resources stay undescribed");
+
+    std::string duplicate = AddedResources("register_index: 7");
+    duplicate.replace(duplicate.find("handle: added_texture"), std::string("handle: added_texture").size(), "handle: game_texture");
+    CheckRejected(duplicate, textured, "already has a resource",
+                  "a resource name the reflection has");
+    const auto unnamed = std::string("version: 1\nsteps:\n  - kind: add_resource\n    name: add\n    update_metadata: true\n    textures:\n      - { register_index: 7, dimension: texture2d }\n");
+    CheckRejected(unnamed, textured, "handle", "an unnamed resource");
+  }
+
+  // 8. SFI0: the features the added code needs, as FXC sets them
+  {
+    const auto uav = std::string("version: 1\nsteps:\n  - kind: add_resource\n    name: add\n    uavs:\n      - { handle: u, register_index: ");
+    const auto touch = std::string("\n  - kind: apply_rule\n    name: touch\n    rewrite_mode: before_last_return\n    rule:\n      emit:\n        - opcode: nop\n");
+    Check((Features(Patch(uav + "1, kind: typed, dimension: texture2d }" + touch, vbase, "UAV in a vertex shader").output_bytes) & 0x4) != 0, "a vertex shader UAV sets UAVs at every stage");
+    Check((Features(Patch(uav + "9, kind: typed, dimension: texture2d }" + touch, base, "u9").output_bytes) & 0x8) != 0, "u9 sets 64 UAVs");
+    const auto rt = Patch(Declare("    outputs:\n      - { handle: slice, semantic_name: SV_RenderTargetArrayIndex }\n"), vbase, "SV_RenderTargetArrayIndex from a vertex shader");
+    if (!rt.output_bytes.empty()) {
+      CheckSignature(rt.output_bytes, Compile("vrt", "vs_5_0"), false, "SV_RenderTargetArrayIndex");
+      Check(Features(rt.output_bytes) == Features(Compile("vrt", "vs_5_0")), "SV_RenderTargetArrayIndex: SFI0 as FXC's");
+      Check(Contains(Disassemble(rt.output_bytes), "dcl_output_siv o2.x, rendertarget_array_index"), "SV_RenderTargetArrayIndex: declared as an siv");
+    }
   }
 
   if (failures != 0) {

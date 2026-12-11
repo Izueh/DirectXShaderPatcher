@@ -307,51 +307,37 @@ std::expected<dxp::AddResourceResults, std::string> Execute(const AddResourceSte
     }
   }
 
-  if (!step.inputs.empty()) {
-    for (const auto& decl : step.inputs) {
-      unsigned register_index = 0;
-      if (decl.register_index.has_value()) {
-        register_index = *decl.register_index;
-      } else {
-        register_index = ctx.program.FindNextAvailableInput();
-      }
-      if (!ctx.program.AddInputSignature(decl.semantic_name,
-                                         static_cast<hlsl::CompType::Kind>(decl.comp_type),
-                                         decl.vector_size, register_index,
-                                         hlsl::InterpolationMode(static_cast<uint8_t>(decl.interp_mode)))) {
-        const std::string message = "add_resource: input '" + decl.handle + "' failed";
-        if (!fail_or_warn(message)) return std::unexpected(message);
-        continue;
-      }
-      const auto& handle = decl.handle.empty() ? "" : decl.handle;
-      ctx.input_bindings[handle] = register_index;
-      addSideEffect(dxp::BindingClass::Input, handle, register_index, 0);
+  // Inputs and outputs: DXIL describes them in one place (the signatures in the module's metadata, from which
+  // the container's ISG1/OSG1/PSV0 are written), so adding them is adding signature elements. A handle names the
+  // element ID (what LoadInput/StoreOutput take) as a recipe variable.
+  const auto add_element = [&](bool input, const std::string& handle, const ShaderProgram::SignatureAddition& addition) -> std::expected<void, std::string> {
+    const std::string kind_name = input ? "input" : "output";
+    const auto fail = [&](const std::string& why) -> std::expected<void, std::string> {
+      const std::string message = "add_resource: " + kind_name + " '" + handle + "': " + why;
+      if (!fail_or_warn(message)) return std::unexpected(message);
+      return {};
+    };
+    if (!handle.empty() && ctx.HasVariable(handle)) return fail("the handle is also a variable; give it another name");
+    auto added = ctx.program.AddSignatureElement(input, addition);
+    if (!added) return fail(added.error());
+    (input ? ctx.input_bindings : ctx.output_bindings)[handle] = added->id;
+    if (!handle.empty()) ctx.SetVariable(handle, static_cast<int64_t>(added->id));
+    addSideEffect(input ? dxp::BindingClass::Input : dxp::BindingClass::Output, handle, added->row < 0 ? UINT32_MAX : static_cast<uint32_t>(added->row), 0);
+    if (input) {
       ++result.inputs_added;
-      changed = true;
-    }
-  }
-
-  if (!step.outputs.empty()) {
-    for (const auto& decl : step.outputs) {
-      unsigned register_index = 0;
-      if (decl.register_index.has_value()) {
-        register_index = *decl.register_index;
-      } else {
-        register_index = ctx.program.FindNextAvailableOutput();
-      }
-      if (!ctx.program.AddOutputSignature(decl.semantic_name,
-                                          static_cast<hlsl::CompType::Kind>(decl.comp_type),
-                                          decl.vector_size, register_index)) {
-        const std::string message = "add_resource: output '" + decl.handle + "' failed";
-        if (!fail_or_warn(message)) return std::unexpected(message);
-        continue;
-      }
-      const auto& handle = decl.handle.empty() ? "" : decl.handle;
-      ctx.output_bindings[handle] = register_index;
-      addSideEffect(dxp::BindingClass::Output, handle, register_index, 0);
+    } else {
       ++result.outputs_added;
-      changed = true;
     }
+    changed = true;
+    return {};
+  };
+  for (const auto& decl : step.inputs) {
+    const ShaderProgram::SignatureAddition addition{decl.semantic_name, decl.semantic_index, decl.comp_type, decl.vector_size, decl.register_index, decl.interp_mode};
+    if (auto r = add_element(true, decl.handle, addition); !r) return std::unexpected(std::move(r.error()));
+  }
+  for (const auto& decl : step.outputs) {
+    const ShaderProgram::SignatureAddition addition{decl.semantic_name, decl.semantic_index, decl.comp_type, decl.vector_size, decl.register_index, std::nullopt};
+    if (auto r = add_element(false, decl.handle, addition); !r) return std::unexpected(std::move(r.error()));
   }
 
   ctx.program_modified = ctx.program_modified || changed;

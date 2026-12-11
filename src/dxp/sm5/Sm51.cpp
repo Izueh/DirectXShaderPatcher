@@ -243,7 +243,8 @@ bool IsSm51VersionToken(uint32_t version_token) noexcept {
 
 // ---- 5.0 -> 5.1 --------------------------------------------------------------------------------
 
-std::expected<std::vector<uint32_t>, std::string> UpgradeTokens(std::span<const uint32_t> words, const PlacementMap& placements) {
+std::expected<std::vector<uint32_t>, std::string> UpgradeTokens(std::span<const uint32_t> words, const PlacementMap& placements,
+                                                                RangeIdMap* range_ids_out) {
   if (words.size() < 2) {
     return std::unexpected("[sm5] shader chunk too small to upgrade");
   }
@@ -374,6 +375,7 @@ std::expected<std::vector<uint32_t>, std::string> UpgradeTokens(std::span<const 
     at += length;
   }
   out[1] = static_cast<uint32_t>(out.size());
+  if (range_ids_out != nullptr) *range_ids_out = std::move(range_ids);
   return out;
 }
 

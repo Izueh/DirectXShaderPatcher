@@ -60,6 +60,7 @@
 #include "dxc/DxilHash/DxilHash.h"
 #include "dxc/DxilContainer/DxilContainerReader.h"
 #include "dxc/DxilValidation/DxilValidation.h"
+#include "dxc/HLSL/ComputeViewIdState.h"
 #include "dxc/Support/FileIOHelper.h"
 #include "llvm/Bitcode/ReaderWriter.h"
 #include "llvm/IR/Constants.h"
@@ -1161,6 +1162,13 @@ auto ShaderProgram::Serialize(bool strip_reflection) -> std::expected<std::vecto
     if (auto* op = dxil_module->GetOP()) op->RefreshCache();
     dxil_module->EmitLLVMUsed();
     dxil_module->CollectShaderFlagsForModule();
+    // Which outputs each input feeds (PSV0's dependency tables): recomputed as DXC does when it compiles, as the
+    // patch may have changed the signatures or the code between them
+    if (const auto* model = dxil_module->GetShaderModel(); model != nullptr && !model->IsCS() && !model->IsLib()) {
+      llvm::legacy::PassManager passes;
+      passes.add(llvm::createComputeViewIdStatePass());
+      passes.run(*module);
+    }
     dxil_module->ReEmitDxilResources();
     dxil_module->UpgradeToMinValidatorVersion();
     dxil_module->UpdateValidatorVersionMetadata();
@@ -1170,9 +1178,32 @@ auto ShaderProgram::Serialize(bool strip_reflection) -> std::expected<std::vecto
   if (auto verify_result = Verify(); !verify_result) {
     return std::unexpected("serialize: " + verify_result.error());
   }
+  if (strip_reflection) {
+    // Stripping reflection erases globals nothing uses, and the resource symbols are referenced by the DxilModule
+    // only (not through LLVM uses). Keep them while the container is written.
+    std::vector<llvm::Constant*> symbols;
+    const auto keep = [&](const auto& resources) {
+      for (const auto& resource : resources) {
+        if (auto* symbol = llvm::dyn_cast_or_null<llvm::GlobalValue>(resource->GetGlobalSymbol())) {
+          symbols.push_back(llvm::ConstantExpr::getPointerCast(symbol, llvm::Type::getInt8PtrTy(module->getContext())));
+        }
+      }
+    };
+    keep(dxil_module->GetCBuffers());
+    keep(dxil_module->GetSRVs());
+    keep(dxil_module->GetUAVs());
+    keep(dxil_module->GetSamplers());
+    if (!symbols.empty()) {
+      auto* type = llvm::ArrayType::get(llvm::Type::getInt8PtrTy(module->getContext()), symbols.size());
+      auto* used = new llvm::GlobalVariable(*module, type, false, llvm::GlobalValue::AppendingLinkage, llvm::ConstantArray::get(type, symbols), "llvm.used");
+      used->setSection("llvm.metadata");
+    }
+  }
   auto bitcode = SerializeBitcode();
   std::vector<uint8_t> container;
-  if (auto container_result = SerializeContainer(bitcode, container, strip_reflection); !container_result) {
+  auto container_result = SerializeContainer(bitcode, container, strip_reflection);
+  if (strip_reflection) dxil_module->ClearLLVMUsed();
+  if (!container_result) {
     return std::unexpected(std::move(container_result.error()));
   }
   // Unconditional full DXIL validation of the produced container. A patch that
@@ -1272,30 +1303,6 @@ auto ShaderProgram::FindNextAvailableCBuffer(unsigned space, unsigned preferred)
 
 auto ShaderProgram::FindNextAvailableSampler(unsigned space, unsigned preferred) -> unsigned {
   return FindNextAvailable(dxil_module->GetSamplers(), space, preferred);
-}
-
-auto ShaderProgram::FindNextAvailableInput() -> unsigned {
-  std::unordered_set<unsigned> occupied;
-  for (const auto& elem : dxil_module->GetInputSignature().GetElements()) {
-    if (elem->IsAllocated()) {
-      occupied.insert(elem->GetID());
-    }
-  }
-  unsigned register_index = 0;
-  while (occupied.contains(register_index)) ++register_index;
-  return register_index;
-}
-
-auto ShaderProgram::FindNextAvailableOutput() -> unsigned {
-  std::unordered_set<unsigned> occupied;
-  for (const auto& elem : dxil_module->GetOutputSignature().GetElements()) {
-    if (elem->IsAllocated()) {
-      occupied.insert(elem->GetID());
-    }
-  }
-  unsigned register_index = 0;
-  while (occupied.contains(register_index)) ++register_index;
-  return register_index;
 }
 
 hlsl::DxilResourceBinding ShaderProgram::ToDxilBinding(const ResourceBindingDesc& desc) {
@@ -1448,68 +1455,201 @@ const hlsl::DxilResourceBase* FindResourceByRegisterIndex(hlsl::DxilModule& dxil
   return nullptr;
 }
 
-auto ShaderProgram::AddInputSignature(const std::string& semantic_name, hlsl::CompType::Kind comp_type,
-                                      unsigned vector_size, unsigned register_index,
-                                      hlsl::InterpolationMode interp_mode) -> bool {
-  if (dxil_module == nullptr) return false;
-
-  auto element = dxil_module->GetInputSignature().CreateElement();
-  if (!element) return false;
-
-  hlsl::CompType elem_type;
-  switch (comp_type) {
-    case hlsl::CompType::Kind::F32:
-      elem_type = hlsl::CompType::getF32();
-      break;
-    case hlsl::CompType::Kind::U32:
-      elem_type = hlsl::CompType::getU32();
-      break;
-    case hlsl::CompType::Kind::I32:
-      elem_type = hlsl::CompType::getI32();
-      break;
-    default:
-      elem_type = hlsl::CompType::getF32();
-      break;
+namespace {
+hlsl::CompType ToCompType(dxp::ComponentType type) {
+  switch (type) {
+    case dxp::ComponentType::U32: return hlsl::CompType::getU32();
+    case dxp::ComponentType::I32: return hlsl::CompType::getI32();
+    default:                      return hlsl::CompType::getF32();
   }
-
-  element->Initialize(llvm::StringRef(semantic_name), elem_type, interp_mode, 1, vector_size,
-                      hlsl::Semantic::kUndefinedRow, hlsl::Semantic::kUndefinedCol, register_index);
-  element->SetKind(static_cast<hlsl::Semantic::Kind>(hlsl::DXIL::SemanticKind::Arbitrary));
-  element->SetUsageMask(0xff);
-
-  return dxil_module->GetInputSignature().AppendElement(std::move(element)) != UINT_MAX;
 }
 
-auto ShaderProgram::AddOutputSignature(const std::string& semantic_name, hlsl::CompType::Kind comp_type,
-                                       unsigned vector_size, unsigned register_index) -> bool {
-  if (dxil_module == nullptr) return false;
+bool IsLinear(hlsl::DXIL::InterpolationMode mode) {
+  return mode != hlsl::DXIL::InterpolationMode::Undefined && mode != hlsl::DXIL::InterpolationMode::Constant && mode != hlsl::DXIL::InterpolationMode::Invalid;
+}
 
-  auto element = dxil_module->GetOutputSignature().CreateElement();
-  if (!element) return false;
+hlsl::DXIL::InterpolationMode Noperspective(hlsl::DXIL::InterpolationMode mode) {
+  using M = hlsl::DXIL::InterpolationMode;
+  switch (mode) {
+    case M::Linear:         return M::LinearNoperspective;
+    case M::LinearCentroid: return M::LinearNoperspectiveCentroid;
+    case M::LinearSample:   return M::LinearNoperspectiveSample;
+    default:                return mode;
+  }
+}
+}  // namespace
 
-  hlsl::CompType elem_type;
-  switch (comp_type) {
-    case hlsl::CompType::Kind::F32:
-      elem_type = hlsl::CompType::getF32();
-      break;
-    case hlsl::CompType::Kind::U32:
-      elem_type = hlsl::CompType::getU32();
-      break;
-    case hlsl::CompType::Kind::I32:
-      elem_type = hlsl::CompType::getI32();
-      break;
-    default:
-      elem_type = hlsl::CompType::getF32();
-      break;
+auto ShaderProgram::AddSignatureElement(bool input, const SignatureAddition& addition) -> std::expected<SignatureAdded, std::string> {
+  using Kind = hlsl::DXIL::SemanticKind;
+  using Interpretation = hlsl::DXIL::SemanticInterpretationKind;
+  using Mode = hlsl::DXIL::InterpolationMode;
+  if (dxil_module == nullptr) return std::unexpected("no DXIL module");
+  const auto* model = dxil_module->GetShaderModel();
+  const bool pixel = model->IsPS();
+  if (!pixel && !model->IsVS()) return std::unexpected("signature elements can be added to vertex and pixel shaders only");
+  const std::string& name = addition.semantic_name;
+  if (name.empty() || name.find('\0') != std::string::npos) return std::unexpected("needs a semantic_name");
+  if (addition.comp_type && *addition.comp_type != dxp::ComponentType::F32 && *addition.comp_type != dxp::ComponentType::U32 && *addition.comp_type != dxp::ComponentType::I32) {
+    return std::unexpected("comp_type must be F32, U32 or I32");
+  }
+  if (addition.vector_size && (*addition.vector_size < 1 || *addition.vector_size > 4)) return std::unexpected("vector_size must be 1..4");
+
+  // "TEXCOORD3" names its index; semantic_index may give it instead
+  llvm::StringRef base;
+  unsigned named_index = 0;
+  hlsl::Semantic::DecomposeNameAndIndex(name, &base, &named_index);
+  if (addition.semantic_index && base.size() != name.size() && *addition.semantic_index != named_index) {
+    return std::unexpected("semantic_index contradicts the index in '" + name + "'");
+  }
+  const unsigned index = addition.semantic_index.value_or(named_index);
+  auto& signature = input ? dxil_module->GetInputSignature() : dxil_module->GetOutputSignature();
+  const std::string where = std::string(pixel ? "a pixel shader " : "a vertex shader ") + (input ? "input" : "output");
+
+  // What DXIL makes of the semantic at this signature point (DxilSigPoint.inl)
+  auto probe = signature.CreateElement();
+  probe->Initialize(base, hlsl::CompType::getF32(), hlsl::InterpolationMode(Mode::Undefined), 1, 1, hlsl::Semantic::kUndefinedRow,
+                    hlsl::Semantic::kUndefinedCol, hlsl::DxilSignatureElement::kUndefinedID, {index});
+  const Kind kind = probe->GetKind();
+  const Interpretation interpretation = probe->GetInterpretation();
+  const std::string semantic = probe->GetSemanticName().str();
+  switch (interpretation) {
+    case Interpretation::NA:
+    case Interpretation::Invalid: return std::unexpected(name + " can't be added as " + where);
+    case Interpretation::NotInSig:
+      return std::unexpected(name + " is not part of a DXIL signature; read it with its own dx.op intrinsic instead");
+    default: break;
   }
 
-  element->Initialize(llvm::StringRef(semantic_name), elem_type,
-                      hlsl::InterpolationMode(hlsl::DXIL::InterpolationMode::Undefined), 1, vector_size,
-                      hlsl::Semantic::kUndefinedRow, hlsl::Semantic::kUndefinedCol, register_index);
-  element->SetKind(static_cast<hlsl::Semantic::Kind>(hlsl::DXIL::SemanticKind::Arbitrary));
-  element->SetUsageMask(0xff);
+  // System values have a fixed type and width (distances: 1..4 components)
+  dxp::ComponentType type = addition.comp_type.value_or(dxp::ComponentType::F32);
+  unsigned width = addition.vector_size.value_or(4);
+  bool system_generated = false;
+  const auto fixed = [&](dxp::ComponentType fixed_type, unsigned min_width, unsigned max_width, unsigned max_index) -> std::expected<void, std::string> {
+    if (addition.comp_type && *addition.comp_type != fixed_type) return std::unexpected(name + " has a fixed component type");
+    if (addition.vector_size && (*addition.vector_size < min_width || *addition.vector_size > max_width)) {
+      return std::unexpected(name + " takes " + std::to_string(min_width) + (min_width == max_width ? "" : ".." + std::to_string(max_width)) + " components");
+    }
+    if (index > max_index) return std::unexpected(name + " semantic_index must be at most " + std::to_string(max_index));
+    type = fixed_type;
+    width = addition.vector_size.value_or(max_width);
+    return {};
+  };
+  std::expected<void, std::string> checked;
+  switch (kind) {
+    case Kind::Arbitrary: break;
+    case Kind::Position:
+      if (interpretation != Interpretation::Arb) checked = fixed(dxp::ComponentType::F32, 4, 4, 0);
+      break;
+    case Kind::ClipDistance:
+    case Kind::CullDistance:
+      if (interpretation != Interpretation::Arb) checked = fixed(dxp::ComponentType::F32, 1, 4, 1);
+      break;
+    case Kind::RenderTargetArrayIndex:
+    case Kind::ViewPortArrayIndex:
+      if (interpretation != Interpretation::Arb) checked = fixed(dxp::ComponentType::U32, 1, 1, 0);
+      break;
+    case Kind::VertexID:
+    case Kind::InstanceID:
+      if (interpretation != Interpretation::Arb) {
+        checked = fixed(dxp::ComponentType::U32, 1, 1, 0);
+        system_generated = true;
+      }
+      break;
+    case Kind::PrimitiveID:
+    case Kind::IsFrontFace:
+    case Kind::SampleIndex:
+      checked = fixed(dxp::ComponentType::U32, 1, 1, 0);
+      system_generated = true;
+      break;
+    case Kind::Coverage:
+    case Kind::StencilRef:    checked = fixed(dxp::ComponentType::U32, 1, 1, 0); break;
+    case Kind::Depth:
+    case Kind::DepthLessEqual:
+    case Kind::DepthGreaterEqual: checked = fixed(dxp::ComponentType::F32, 1, 1, 0); break;
+    case Kind::Barycentrics:  checked = fixed(dxp::ComponentType::F32, 3, 3, 1); break;
+    case Kind::ShadingRate:   checked = fixed(dxp::ComponentType::U32, 1, 1, 0); break;
+    case Kind::Target:
+      if (index > 7) return std::unexpected("SV_Target semantic_index must be 0..7");
+      break;
+    default: return std::unexpected(name + " can't be added as " + where);
+  }
+  if (!checked) return std::unexpected(std::move(checked.error()));
 
-  return dxil_module->GetOutputSignature().AppendElement(std::move(element)) != UINT_MAX;
+  // Interpolation: pixel shader inputs and vertex shader outputs are interpolated (DXC records both)
+  Mode mode = Mode::Undefined;
+  const bool interpolated = (pixel && input) || (!pixel && !input);
+  if (!interpolated && addition.interpolation && *addition.interpolation != dxp::InterpolationMode::Undefined) {
+    return std::unexpected("only pixel shader inputs take an interpolation");
+  }
+  if (interpolated) {
+    const bool integer = type != dxp::ComponentType::F32;
+    const bool constant = integer || kind == Kind::PrimitiveID || kind == Kind::IsFrontFace || kind == Kind::SampleIndex ||
+                          kind == Kind::RenderTargetArrayIndex || kind == Kind::ViewPortArrayIndex || kind == Kind::ShadingRate;
+    mode = addition.interpolation ? static_cast<Mode>(static_cast<uint8_t>(*addition.interpolation)) : (constant ? Mode::Constant : Mode::Linear);
+    if (constant && mode != Mode::Constant) return std::unexpected(name + " is not interpolated: its interpolation must be constant");
+    if (kind == Kind::Position && interpretation != Interpretation::Arb) {
+      if (!IsLinear(mode)) return std::unexpected("SV_Position needs a linear interpolation");
+      mode = Noperspective(mode);  // the rasterizer's position is never perspective-interpolated
+    }
+    if (mode == Mode::Invalid || mode == Mode::Undefined) return std::unexpected(name + " needs an interpolation");
+  }
+
+  for (const auto& existing : signature.GetElements()) {
+    const auto& indices = existing->GetSemanticIndexVec();
+    if (existing->GetSemanticName().equals_lower(semantic) && std::find(indices.begin(), indices.end(), index) != indices.end()) {
+      return std::unexpected("the signature already has " + semantic + std::to_string(index));
+    }
+    if (existing->GetKind() == kind && kind != Kind::Arbitrary && kind != Kind::Target && kind != Kind::ClipDistance && kind != Kind::CullDistance) {
+      return std::unexpected("the signature already has " + existing->GetSemanticName().str());
+    }
+  }
+
+  // Packed elements take a row of their own: an explicit one, SV_Target<n>'s, the first free one, or for values the
+  // input assembler or rasterizer generates the row after every other, where DXC puts them. Shadow and
+  // not-packed elements (SV_SampleIndex, SV_Depth, SV_Coverage, SV_StencilRef) have no row.
+  int row = hlsl::Semantic::kUndefinedRow;
+  int col = hlsl::Semantic::kUndefinedCol;
+  const bool packed = interpretation != Interpretation::Shadow && interpretation != Interpretation::NotPacked;
+  if (!packed) {
+    if (addition.register_index) return std::unexpected(name + " has no register (it isn't packed)");
+  } else {
+    constexpr unsigned kRows = 32;
+    std::vector<bool> used(kRows, false);
+    int last = -1;
+    for (const auto& existing : signature.GetElements()) {
+      if (!existing->IsAllocated()) continue;
+      for (unsigned r = 0; r < existing->GetRows(); ++r) {
+        const unsigned at = static_cast<unsigned>(existing->GetStartRow()) + r;
+        if (at < kRows) used[at] = true;
+        last = std::max(last, static_cast<int>(at));
+      }
+    }
+    unsigned chosen = 0;
+    if (kind == Kind::Target) {
+      if (addition.register_index && *addition.register_index != index) {
+        return std::unexpected("SV_Target" + std::to_string(index) + " must be in register " + std::to_string(index));
+      }
+      chosen = index;
+    } else if (addition.register_index) {
+      chosen = *addition.register_index;
+    } else if (system_generated) {
+      chosen = static_cast<unsigned>(last + 1);
+    } else {
+      while (chosen < kRows && used[chosen]) ++chosen;
+    }
+    if (chosen >= kRows) return std::unexpected("no free signature row");
+    if (used[chosen]) return std::unexpected("signature row " + std::to_string(chosen) + " is already used");
+    row = static_cast<int>(chosen);
+    col = 0;
+  }
+
+  auto element = signature.CreateElement();
+  element->Initialize(base, ToCompType(type), hlsl::InterpolationMode(mode), 1, width, row, col, hlsl::DxilSignatureElement::kUndefinedID, {index});
+  // A shadow element (SV_SampleIndex) is read through its own intrinsic, never LoadInput: DXC records it as unused
+  element->SetUsageMask(interpretation == Interpretation::Shadow ? 0U : (1U << width) - 1U);
+  const unsigned id = signature.AppendElement(std::move(element));
+  if (id == UINT_MAX) return std::unexpected("DXIL refused the signature element");
+  return SignatureAdded{id, row};
 }
 
 auto ShaderProgram::Verify() const -> std::expected<void, std::string> {

@@ -51,6 +51,22 @@ struct SignatureSemanticInfo {
   InterpolationMode interpolation = InterpolationMode::Undefined;  ///< Pixel shader inputs only.
 };
 
+/// @brief How an added resource is described in the shader's reflection (RDEF), as D3D_SHADER_INPUT_BIND_DESC
+/// fields. Bound where the resource really lives (its space and register), which RDEF names in SM5.1.
+struct ResourceReflection {
+  std::string name;
+  sm51::RegClass cls = sm51::RegClass::Resource;
+  uint32_t input_type = 0;   ///< D3D_SHADER_INPUT_TYPE
+  uint32_t return_type = 0;  ///< D3D_RESOURCE_RETURN_TYPE
+  uint32_t dimension = 0;    ///< D3D_SRV_DIMENSION
+  uint32_t samples = 0;      ///< Sample count (-1 for a texture that isn't multisampled), or the structure stride.
+  uint32_t flags = 0;        ///< D3D_SHADER_INPUT_FLAGS, without D3D_SIF_USERPACKED (added for 5.0).
+  uint32_t space = 0;
+  uint32_t register_index = 0;
+  uint32_t cbuffer_size = 0;                ///< Constant buffers: bytes.
+  std::vector<dxp::CBufferField> fields;    ///< Constant buffers: their variables, when declared with `fields`.
+};
+
 struct ShaderProgram {
  public:
   ShaderProgram() : program_type(ProgramType::PixelShader) {}
@@ -116,6 +132,9 @@ struct ShaderProgram {
   bool input_sm51 = false;
   /// @brief Write SM5.1 even when nothing needs it (the recipe's `upgrade_to_sm51: always`).
   bool force_sm51 = false;
+
+  /// @brief Resources added with `update_metadata`, described in RDEF when serializing.
+  std::vector<ResourceReflection> added_reflection;
 
   /// @brief Whether Serialize writes SM5.1.
   [[nodiscard]] bool EmitsSm51() const { return force_sm51 || input_sm51 || !placements.empty(); }
@@ -215,6 +234,15 @@ struct ShaderProgram {
   /// @return Serialized bytes, or a specific error message.
   std::expected<std::vector<uint8_t>, std::string> Serialize();
 
+  /// @brief Whether a resource called @p name can be described in the reflection: the RDEF chunk (if any) is one DXP
+  /// can extend and no resource there or added before has that name.
+  [[nodiscard]] std::expected<void, std::string> CheckResourceReflection(const std::string& name) const;
+  /// @brief Describe an added resource in the reflection. Written by Serialize, in the layout of the output (5.0 or
+  /// 5.1); a shader without an RDEF chunk gets one describing the added resources.
+  void AddResourceReflection(ResourceReflection reflection) { added_reflection.push_back(std::move(reflection)); }
+  /// @brief Whether the shader came with resource reflection (an RDEF chunk).
+  [[nodiscard]] bool HasResourceReflection() const;
+
   /// @brief Check a semantic a recipe adds as an input (or output) of this shader stage and fill in what it implies.
   /// Vertex and pixel shaders only. System values take their fixed type and width, and a pixel shader
   /// SV_Position input is noperspective; a type, width or interpolation that contradicts them is an error.
@@ -241,6 +269,15 @@ struct ShaderProgram {
   [[nodiscard]] std::vector<Opcode> GetInstructionOpcodes() const;
 
  private:
+  /// @brief The RDEF and SFI0 chunks Serialize writes: RDEF in the output's layout with the added resources (or left
+  /// out, as before, when a 5.0 RDEF can't be carried to 5.1 and nothing was added to it), SFI0 with the features
+  /// the final code requires. @p range_ids are the SM5.1 range ids UpgradeTokens gave the declarations.
+  struct ContainerMetadata {
+    bool drop_rdef = false;
+    std::optional<std::vector<uint8_t>> rdef;  ///< Replacement (or new) RDEF, when it changes.
+    std::optional<std::vector<uint8_t>> sfi0;  ///< Replacement (or new) SFI0, when it changes.
+  };
+  [[nodiscard]] std::expected<ContainerMetadata, std::string> BuildContainerMetadata(bool emit_sm51, const sm51::RangeIdMap& range_ids) const;
   DxbcContainerHeader header = {};
   std::vector<DxbcChunk> chunks;
 

@@ -197,8 +197,8 @@ steps:
 | `uavs` | texture desc | same as textures (`is_read_write: true`) |
 | `cbuffers` | cbuffer desc | `size`, `type`, `fields[]` |
 | `samplers` | sampler desc | — |
-| `inputs` | input signature decl | `semantic_name`, `comp_type`, `vector_size`, `register_index`, `interp_mode` |
-| `outputs` | output signature decl | `semantic_name`, `comp_type`, `vector_size`, `register_index` |
+| `inputs` | input signature decl | `semantic_name`, `semantic_index`, `comp_type`, `vector_size`, `register_index`, `interp_mode` |
+| `outputs` | output signature decl | `semantic_name`, `semantic_index`, `comp_type`, `vector_size`, `register_index` |
 
 Common declaration fields:
 
@@ -214,6 +214,52 @@ Common declaration fields:
 - `register_index` — explicit bind point, or omitted for auto-assign.
 - `meta` — optional opaque metadata for hosts, reported verbatim and never
   interpreted (see [resource_declarations.md](resource_declarations.md)).
+
+Input and output (signature element) fields:
+
+- `semantic_name` — `TEXCOORD`, `SV_PrimitiveID`, `SV_Target`, … A trailing
+  number is the semantic index, or give `semantic_index`.
+- `comp_type` — `F32` (default), `U32` or `I32`; `vector_size` — 1..4 (default 4).
+- `register_index` — the signature row; by default the first free one.
+- `interp_mode` — pixel shader inputs: default `linear`, `constant` for integers.
+
+DXIL describes inputs and outputs in one place, the module's signatures, from
+which the container's ISG1/OSG1/PSV0 are written, so adding one is adding a
+signature element; the ViewID state (PSV0's input-to-output dependencies) is
+recomputed on every write, as DXC does. Vertex and pixel shaders only. Each
+semantic follows DXIL's rules for that stage: system values get their fixed type
+and width, `SV_Position` in a pixel shader is noperspective, integers and
+system-generated values are `constant`; values the input assembler or rasterizer
+generates (`SV_VertexID`, `SV_InstanceID`, `SV_PrimitiveID`, `SV_IsFrontFace`)
+take the row after every other, `SV_Target<n>` row `n`; `SV_SampleIndex`,
+`SV_Depth*`, `SV_Coverage` and `SV_StencilRef` have no row (DXIL doesn't pack
+them). Values that aren't in a DXIL signature (`SV_Coverage` as an input,
+`SV_ViewID`, …) are refused: read them with their `dx.op` intrinsic. The DXIL
+validator requires every component of an added output to be written.
+
+The handle names the element ID that `LoadInput` / `StoreOutput` take, as a
+variable for `constant_int_values`:
+
+```yaml
+- kind: add_resource
+  name: add
+  inputs:
+    - { handle: primitive, semantic_name: SV_PrimitiveID }
+- kind: apply_rule
+  name: read_it
+  rewrite_mode: before
+  rule:
+    match: [{ opcode: ret }]
+    emit:
+      - opcode: LoadInput
+        result_component_type: I32
+        name: primitive_id
+        operands:
+          - { index: 1, kind: constant, constant_int_values: [primitive] }
+          - { index: 2, kind: constant, constant_int_values: [0] }
+          - { index: 3, kind: constant, constant_int_values: [0] }
+          - { index: 4, kind: undefined }
+```
 
 Cbuffer desc fields:
 

@@ -62,7 +62,9 @@ A recipe that changes nothing passes the input through as it is, whatever the op
   `CB0[1][r1.z + 0]`).
 * The resource-dimension and return-type extended opcode tokens of `sample`, `ld` and friends are dropped, as fxc does
   for 5.1 (the declaration carries them). Sample offsets stay.
-* The RDEF chunk (reflection) is dropped. D3D12 doesn't read it, and the 5.0 one wouldn't describe the shader.
+* The RDEF chunk (reflection) takes the 5.1 layout: each binding gets its space and the range id of its declaration. D3D12
+  doesn't read it, tools do (D3DReflect). One the 5.1 layout can't describe (a resource array, a binding with no
+  declaration) is dropped.
 * The container hash is signed again as always.
 
 The output of the upgrade is what fxc writes for the same HLSL compiled as `ps_5_1`: the tests compare them.

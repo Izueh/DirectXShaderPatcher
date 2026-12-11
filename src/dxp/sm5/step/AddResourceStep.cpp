@@ -37,6 +37,65 @@ constexpr uint32_t kMaxInputBindPoint = 31;
 constexpr uint32_t kMaxOutputBindPoint = 7;
 
 namespace {
+// D3D_SRV_DIMENSION of a declaration's dimension
+uint32_t SrvDimension(model::ResourceDimension dimension) {
+  switch (dimension) {
+    case model::ResourceDimension::Buffer:           return 1;
+    case model::ResourceDimension::Texture1D:        return 2;
+    case model::ResourceDimension::Texture1DArray:   return 3;
+    case model::ResourceDimension::Texture2D:        return 4;
+    case model::ResourceDimension::Texture2DArray:   return 5;
+    case model::ResourceDimension::Texture2DMS:      return 6;
+    case model::ResourceDimension::Texture2DMSArray: return 7;
+    case model::ResourceDimension::Texture3D:        return 8;
+    case model::ResourceDimension::TextureCube:      return 9;
+    case model::ResourceDimension::TextureCubeArray: return 10;
+    default:                                         return 1;
+  }
+}
+
+bool Multisampled(model::ResourceDimension dimension) {
+  return dimension == model::ResourceDimension::Texture2DMS || dimension == model::ResourceDimension::Texture2DMSArray;
+}
+
+// How each added declaration is described in RDEF (as FXC describes the HLSL resource it declares as): float4
+// textures and typed UAVs, byte address and structured buffers, cbuffers with their fields, samplers
+ResourceReflection ReflectionOf(const AddResourceStep::TextureDecl& d) {
+  return {.cls = sm51::RegClass::Resource, .input_type = 2, .return_type = 5, .dimension = SrvDimension(d.dimension), .samples = Multisampled(d.dimension) ? 0U : UINT32_MAX, .flags = 12};
+}
+ResourceReflection ReflectionOf(const AddResourceStep::RawResourceDecl&) {
+  return {.cls = sm51::RegClass::Resource, .input_type = 7, .return_type = 6, .dimension = 1};
+}
+ResourceReflection ReflectionOf(const AddResourceStep::StructuredResourceDecl& d) {
+  return {.cls = sm51::RegClass::Resource, .input_type = 5, .return_type = 6, .dimension = 1, .samples = d.structure_stride};
+}
+ResourceReflection ReflectionOf(const AddResourceStep::CBufferDecl& d) {
+  ResourceReflection r{.cls = sm51::RegClass::CBuffer, .input_type = 0, .cbuffer_size = d.elements * 16};
+  if (d.layout) r.fields = d.layout->fields;
+  return r;
+}
+ResourceReflection ReflectionOf(const AddResourceStep::SamplerDecl& d) {
+  return {.cls = sm51::RegClass::Sampler, .input_type = 3, .flags = d.mode == AddResourceStep::SamplerMode::Comparison ? 2U : 0U};
+}
+ResourceReflection ReflectionOf(const AddResourceStep::UavDecl& d) {
+  switch (d.kind) {
+    case AddResourceStep::UavKind::Raw: return {.cls = sm51::RegClass::Uav, .input_type = 8, .return_type = 6, .dimension = 1};
+    case AddResourceStep::UavKind::Structured:
+      return {.cls = sm51::RegClass::Uav, .input_type = d.has_order_preserving_counter ? 11U : 6U, .return_type = 6, .dimension = 1, .samples = d.structure_stride};
+    default: return {.cls = sm51::RegClass::Uav, .input_type = 4, .return_type = 5, .dimension = SrvDimension(d.dimension), .samples = UINT32_MAX, .flags = 12};
+  }
+}
+
+// Describe an added declaration in the reflection, where it really lives
+template <typename Decl>
+void Reflect(ShaderProgram& program, const Decl& decl, uint32_t space, uint32_t real_register) {
+  auto reflection = ReflectionOf(decl);
+  reflection.name = decl.handle;
+  reflection.space = space;
+  reflection.register_index = real_register;
+  program.AddResourceReflection(std::move(reflection));
+}
+
 /// The fields an input and an output declaration share, for adding either to the shader and its signature.
 struct SignatureDeclView {
   const std::string& handle;
@@ -99,6 +158,11 @@ std::expected<dxp::AddResourceResults, std::string> Execute(const AddResourceSte
   dxp::AddResourceResults result;
   bool changed = false;
 
+  if (step.update_metadata && !ctx.program.HasResourceReflection() &&
+      (!step.textures.empty() || !step.raw_resources.empty() || !step.structured_resources.empty() || !step.cbuffers.empty() || !step.samplers.empty() || !step.uavs.empty())) {
+    ctx.logger.Log(LogLevel::Warning, "add_resource: the shader has no RDEF; the reflection will describe the added resources only");
+  }
+
   const auto fail_or_warn = [&](const std::string& message) -> bool {
     if (step.required) return false;
     ctx.logger.Log(LogLevel::Warning, message + " — skipped (required: false)");
@@ -150,6 +214,15 @@ std::expected<dxp::AddResourceResults, std::string> Execute(const AddResourceSte
                              dxp::BindingClass kind, uint32_t max_bind_point, const char* kind_name,
                              uint32_t* count_ptr, sm51::RegClass reg_class) -> std::expected<void, std::string> {
     for (const auto& decl : decls) {
+      // update_metadata: the resource is described in RDEF under its handle. Checked first, so a failure leaves
+      // no declaration behind.
+      if (step.update_metadata) {
+        if (auto reflectable = ctx.program.CheckResourceReflection(decl.handle); !reflectable) {
+          const std::string message = std::string("add_resource: ") + kind_name + " '" + decl.handle + "': " + reflectable.error();
+          if (!fail_or_warn(message)) return std::unexpected(message);
+          continue;
+        }
+      }
       const auto space = resolve_space(decl);
       if (!space) {
         const std::string message = std::string("add_resource: ") + kind_name + " '" + decl.handle + "': " + space.error();
@@ -183,6 +256,7 @@ std::expected<dxp::AddResourceResults, std::string> Execute(const AddResourceSte
           continue;
         }
         ctx.program.placements[{reg_class, program_register}] = {*space, real_register};
+        if (step.update_metadata) Reflect(ctx.program, decl, *space, real_register);
         const auto handle = decl.handle.empty() ? "" : decl.handle;
         bindings[handle] = program_register;  // emit refers to the program register
         add_new_binding(kind, handle, real_register, TypeInfoOf(decl), decl.meta, *space);
@@ -217,6 +291,7 @@ std::expected<dxp::AddResourceResults, std::string> Execute(const AddResourceSte
         if (!fail_or_warn(message)) return std::unexpected(message);
         continue;
       }
+      if (step.update_metadata) Reflect(ctx.program, decl, 0, bind_point);
       const auto handle = decl.handle.empty() ? "" : decl.handle;
       bindings[handle] = bind_point;
       add_new_binding(kind, handle, bind_point, TypeInfoOf(decl), decl.meta);

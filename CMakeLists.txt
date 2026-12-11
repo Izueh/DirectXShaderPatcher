@@ -245,6 +245,7 @@ set(DXP_SM5_SOURCES
   "src/dxp/sm5/Model.cpp"
   "src/dxp/sm5/ShaderProgram.cpp"
   "src/dxp/sm5/ShaderSignature.cpp"
+  "src/dxp/sm5/ResourceReflection.cpp"
   "src/dxp/sm5/Sm51.cpp"
   "src/dxp/sm5/step/ApplyRuleStep.cpp"
   "src/dxp/sm5/step/AddResourceStep.cpp"

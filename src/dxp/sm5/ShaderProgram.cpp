@@ -723,13 +723,14 @@ auto ShaderProgram::Serialize() -> std::expected<std::vector<uint8_t>, std::stri
   auto shader_bytecode = SerializeBitcode();
 
   const bool emit_sm51 = EmitsSm51();
+  sm51::RangeIdMap range_ids;
   if (emit_sm51) {
     if (major_version != 5) {
       return std::unexpected("[sm5] only SM5 shaders can be written as SM5.1");
     }
     std::vector<uint32_t> words(shader_bytecode.size() / sizeof(uint32_t));
     std::memcpy(words.data(), shader_bytecode.data(), shader_bytecode.size());
-    auto upgraded = sm51::UpgradeTokens(words, placements);
+    auto upgraded = sm51::UpgradeTokens(words, placements, &range_ids);
     if (!upgraded) {
       return std::unexpected(std::move(upgraded.error()));
     }
@@ -742,13 +743,40 @@ auto ShaderProgram::Serialize() -> std::expected<std::vector<uint8_t>, std::stri
     shader_chunk->data = shader_bytecode;
   }
 
-  // The 5.0 resource definitions (RDEF) don't describe a 5.1 shader and the runtime doesn't read them
+  // RDEF in the output's layout (with the resources added for reflection) and SFI0 with the features the code needs
+  auto metadata = BuildContainerMetadata(emit_sm51, range_ids);
+  if (!metadata) {
+    return std::unexpected("[sm5] " + metadata.error());
+  }
+  std::vector<DxbcChunk> replaced;
+  replaced.reserve(2);
+  const auto substitute = [&](const DxbcChunk& chunk, std::vector<uint8_t> data) -> const DxbcChunk* {
+    replaced.push_back({chunk.four_cc, chunk.kind, std::move(data), chunk.offset_in_container});
+    return &replaced.back();
+  };
+  constexpr uint32_t kSfi0 = 0x30494653;  // 'SFI0'
   std::vector<const DxbcChunk*> out_chunks;
-  out_chunks.reserve(chunks.size());
+  out_chunks.reserve(chunks.size() + 2);
+  bool has_rdef = false;
+  bool has_sfi0 = false;
   for (const auto& chunk : chunks) {
-    if (!(emit_sm51 && chunk.kind == ChunkKind::RDEF)) {
+    if (chunk.kind == ChunkKind::RDEF) {
+      has_rdef = true;
+      if (metadata->drop_rdef) continue;
+      out_chunks.push_back(metadata->rdef ? substitute(chunk, std::move(*metadata->rdef)) : &chunk);
+    } else if (chunk.four_cc == kSfi0) {
+      has_sfi0 = true;
+      out_chunks.push_back(metadata->sfi0 ? substitute(chunk, std::move(*metadata->sfi0)) : &chunk);
+    } else {
       out_chunks.push_back(&chunk);
     }
+  }
+  if (!has_rdef && metadata->rdef) {
+    // The compiler writes RDEF first
+    out_chunks.insert(out_chunks.begin(), substitute({0x46454452 /* 'RDEF' */, ChunkKind::RDEF, {}, 0}, std::move(*metadata->rdef)));
+  }
+  if (!has_sfi0 && metadata->sfi0) {
+    out_chunks.push_back(substitute({kSfi0, ChunkKind::Unknown, {}, 0}, std::move(*metadata->sfi0)));
   }
 
   auto chunk_count = static_cast<uint32_t>(out_chunks.size());
@@ -830,16 +858,17 @@ auto ShaderProgram::BuildReport() -> dxp::PatchContainerReport {
   report.hash_hex = DxbcHashToHex(header);
 
   report.shader_model = EmitsSm51() ? "5.1" : std::to_string(major_version) + "." + std::to_string(minor_version);
-  report.chunks.reserve(chunks.size());
-  for (const auto& chunk : chunks) {
-    if (EmitsSm51() && chunk.kind == ChunkKind::RDEF) {
-      continue;
-    }
+  // The chunks as written (RDEF converted, left out or added, SFI0 added)
+  report.chunks.reserve(header.chunk_count);
+  for (uint32_t i = 0; i < header.chunk_count && 32 + ((i + 1) * 4) <= serialized.size(); ++i) {
+    uint32_t offset = 0;
+    std::memcpy(&offset, serialized.data() + 32 + (i * 4), 4);
+    if (offset + 8 > serialized.size()) break;
     dxp::PatchChunkReport chunk_report;
-    chunk_report.id = FourCCToString(chunk.four_cc);
-    chunk_report.four_cc = chunk.four_cc;
-    chunk_report.offset_in_container = chunk.offset_in_container;
-    chunk_report.size_in_bytes = static_cast<uint32_t>(chunk.data.size());
+    std::memcpy(&chunk_report.four_cc, serialized.data() + offset, 4);
+    chunk_report.id = FourCCToString(chunk_report.four_cc);
+    chunk_report.offset_in_container = offset;
+    std::memcpy(&chunk_report.size_in_bytes, serialized.data() + offset + 4, 4);
     report.chunks.push_back(std::move(chunk_report));
   }
 

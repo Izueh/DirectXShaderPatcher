@@ -18,22 +18,25 @@ struct AddResourceStep {
   static constexpr std::string_view kind = "add_resource";
   using Results = dxp::AddResourceResults;
 
-  /// @brief One input signature declaration.
+  /// @brief One input signature element. Its handle names the element ID LoadInput takes: use it in a
+  /// `constant_int_values` entry. System values take their own type, width and interpolation.
   struct InputSignatureDecl {
     std::string handle;
-    std::string semantic_name;
-    dxp::ComponentType comp_type = dxp::ComponentType::F32;
-    uint32_t vector_size = 4;
-    std::optional<uint32_t> register_index;
-    InterpolationMode interp_mode = InterpolationMode::Linear;
+    std::string semantic_name;                       ///< `TEXCOORD`, `SV_PrimitiveID`, ...
+    std::optional<uint32_t> semantic_index;          ///< Default 0, or the number the name ends with.
+    std::optional<dxp::ComponentType> comp_type;     ///< F32 (default), U32 or I32.
+    std::optional<uint32_t> vector_size;             ///< 1..4 components (default 4).
+    std::optional<uint32_t> register_index;          ///< Signature row (default: the first free one).
+    std::optional<InterpolationMode> interp_mode;    ///< Pixel shaders; default linear, constant for integers.
   };
 
-  /// @brief One output signature declaration.
+  /// @brief One output signature element. Its handle names the element ID StoreOutput takes.
   struct OutputSignatureDecl {
     std::string handle;
     std::string semantic_name;
-    dxp::ComponentType comp_type = dxp::ComponentType::F32;
-    uint32_t vector_size = 4;
+    std::optional<uint32_t> semantic_index;
+    std::optional<dxp::ComponentType> comp_type;
+    std::optional<uint32_t> vector_size;
     std::optional<uint32_t> register_index;
   };
 

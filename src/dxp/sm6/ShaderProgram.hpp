@@ -80,8 +80,6 @@ struct ShaderProgram {
   unsigned FindNextAvailableUAV(unsigned space = 0, unsigned preferred = 0);
   unsigned FindNextAvailableCBuffer(unsigned space, unsigned preferred = 0);
   unsigned FindNextAvailableSampler(unsigned space, unsigned preferred = 0);
-  unsigned FindNextAvailableInput();
-  unsigned FindNextAvailableOutput();
 
   /// @brief Create an LLVM handle value for a DXIL resource.
   llvm::Value* CreateResourceHandle(const hlsl::DxilResourceBase& resource,
@@ -89,11 +87,22 @@ struct ShaderProgram {
   llvm::Value* CreateResourceHandle(const hlsl::DxilResourceBase& resource,
                                     const hlsl::DxilResourceBinding& binding, llvm::IRBuilder<>& builder);
   void TrackInjectedFunction(llvm::Function* function) { injected_functions.push_back(function); }
-  bool AddInputSignature(const std::string& semantic_name, hlsl::CompType::Kind comp_type,
-                         unsigned vector_size, unsigned register_index,
-                         hlsl::InterpolationMode interp_mode);
-  bool AddOutputSignature(const std::string& semantic_name, hlsl::CompType::Kind comp_type,
-                          unsigned vector_size, unsigned register_index);
+  /// @brief An input or output a recipe adds to the shader's signature.
+  struct SignatureAddition {
+    std::string semantic_name;               ///< `TEXCOORD`, `SV_PrimitiveID`, ... (a trailing number is the index)
+    std::optional<uint32_t> semantic_index;
+    std::optional<dxp::ComponentType> comp_type;  ///< F32, U32 or I32; system values have their own.
+    std::optional<uint32_t> vector_size;          ///< 1..4 components.
+    std::optional<uint32_t> register_index;       ///< The signature row.
+    std::optional<dxp::InterpolationMode> interpolation;
+  };
+  struct SignatureAdded {
+    unsigned id;  ///< The element ID, which LoadInput/StoreOutput take.
+    int row;      ///< Its row, or -1 for an element that isn't packed (SV_Depth, SV_SampleIndex, ...).
+  };
+  /// @brief Add an element to the input (or output) signature of a vertex or pixel shader. Follows DXIL's rules for the
+  /// semantic at that point (system values, packed or not, fixed types, interpolation) and allocates its row.
+  std::expected<SignatureAdded, std::string> AddSignatureElement(bool input, const SignatureAddition& addition);
 
   [[nodiscard]] std::expected<void, std::string> Verify() const;
 

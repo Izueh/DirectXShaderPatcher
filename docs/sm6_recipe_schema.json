@@ -88,6 +88,9 @@
                               "register_index": {
                                  "$ref": "#/$defs/uint32_t"
                               },
+                              "semantic_index": {
+                                 "$ref": "#/$defs/uint32_t"
+                              },
                               "semantic_name": {
                                  "type": "string"
                               },
@@ -116,6 +119,9 @@
                                  "type": "string"
                               },
                               "register_index": {
+                                 "$ref": "#/$defs/uint32_t"
+                              },
+                              "semantic_index": {
                                  "$ref": "#/$defs/uint32_t"
                               },
                               "semantic_name": {

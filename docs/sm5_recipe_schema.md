@@ -106,7 +106,7 @@ shape; only the relevant fields are honored per declaration type:
 | `globally_coherent` | uavs | bool |
 | `has_counter` | uavs | bool |
 
-### Signatures (`update_metadata`)
+### Metadata (`update_metadata`)
 
 A pipeline links stages by their signature chunks (ISGN/OSGN and the ISG1, OSG1
 and OSG5 variants), not by the `dcl_input`/`dcl_output` instructions, so an
@@ -119,7 +119,7 @@ declaration. Vertex and pixel shaders only.
 
 | stage | inputs | outputs |
 |---|---|---|
-| vertex | any non-SV semantic; `SV_VertexID`, `SV_InstanceID` (`dcl_input_sgv`) | any non-SV semantic; `SV_Position`, `SV_ClipDistance`, `SV_CullDistance` (`dcl_output_siv`) |
+| vertex | any non-SV semantic; `SV_VertexID`, `SV_InstanceID` (`dcl_input_sgv`) | any non-SV semantic; `SV_Position`, `SV_ClipDistance`, `SV_CullDistance`, `SV_RenderTargetArrayIndex`, `SV_ViewportArrayIndex` (`dcl_output_siv`) |
 | pixel | any non-SV semantic; `SV_Position` (always noperspective), `SV_ClipDistance`, `SV_CullDistance`, `SV_RenderTargetArrayIndex`, `SV_ViewportArrayIndex` (`dcl_input_ps_siv`); `SV_PrimitiveID`, `SV_IsFrontFace`, `SV_SampleIndex` (`dcl_input_ps_sgv constant`) | `SV_Target` 0..7 only |
 
 The register is chosen among those neither a declaration nor the signature
@@ -138,6 +138,25 @@ declaration nor a signature element behind.
   inputs:
     - { handle: primitive, semantic_name: SV_PrimitiveID }   # -> dcl_input_ps_sgv constant v3.x, primitive_id
 ```
+
+The same switch describes the step's resources in the reflection (RDEF), under
+their `handle`, as FXC describes the HLSL resource: float4 textures and typed
+UAVs, byte address and structured buffers (with their stride, and the counter
+of a UAV that has one), comparison samplers, and constant buffers with the
+variables of their `fields` (names, offsets, types). A shader whose reflection
+was stripped gets an RDEF that describes the added resources only (with a
+warning); a handle the reflection already names is an error.
+
+Independently of the switch, the written shader always carries:
+
+- **SFI0** with the optional features the final code uses, as FXC sets them: UAVs
+  outside the pixel and compute stages, UAV registers u8 and up in SM5.0, a
+  vertex shader writing `SV_RenderTargetArrayIndex`/`SV_ViewportArrayIndex`.
+- **RDEF in the output's layout.** An SM5.1 output (an upgrade, or SM5.1 input)
+  has every binding with its space and range id, the ids its declarations have
+  in the code. A 5.0 RDEF that can't be carried to 5.1 (a resource array, a
+  binding with no declaration) is left out, as it used to be always, unless the
+  recipe added reflection to it: then the run fails.
 
 `temps` entries are either string handles or `{name, count}` arrays: a
 `count` declares a temp array of that many registers starting at the binding

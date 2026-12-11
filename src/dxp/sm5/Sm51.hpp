@@ -33,6 +33,9 @@ struct Placement {
 /// are in space 0 at their program register.
 using PlacementMap = std::map<std::pair<RegClass, uint32_t>, Placement>;
 
+/// @brief The SM5.1 range id of each declaration, by register family and program register.
+using RangeIdMap = std::map<std::pair<RegClass, uint32_t>, uint32_t>;
+
 /// @brief True when the shader version token is SM5.1 (major 5, minor 1).
 [[nodiscard]] bool IsSm51VersionToken(uint32_t version_token) noexcept;
 
@@ -44,8 +47,10 @@ using PlacementMap = std::map<std::pair<RegClass, uint32_t>, Placement>;
 /// are dropped the way fxc does for 5.1. Range ids are dense per register
 /// family, in declaration order. @p placements gives the real space and
 /// register of the resources that have one.
+/// @p range_ids, when given, receives the range id of each declaration.
 [[nodiscard]] std::expected<std::vector<uint32_t>, std::string> UpgradeTokens(std::span<const uint32_t> words,
-                                                                              const PlacementMap& placements);
+                                                                              const PlacementMap& placements,
+                                                                              RangeIdMap* range_ids = nullptr);
 
 /// @brief Converts an SM5.1 token stream to the 5.0-shaped program model.
 ///

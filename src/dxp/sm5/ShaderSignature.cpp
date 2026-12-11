@@ -219,8 +219,10 @@ auto ShaderProgram::ResolveSignatureSemantic(bool input, const std::string& sema
       result = fixed(SignatureSemantic::Position, dxp::ComponentType::F32, 4, 4, 0);
     } else if (name == "SV_CLIPDISTANCE" || name == "SV_CULLDISTANCE") {
       result = fixed(name == "SV_CLIPDISTANCE" ? SignatureSemantic::ClipDistance : SignatureSemantic::CullDistance, dxp::ComponentType::F32, 1, 4, 1);
+    } else if (name == "SV_RENDERTARGETARRAYINDEX" || name == "SV_VIEWPORTARRAYINDEX") {
+      // Serialize sets the SFI0 feature this needs from a vertex shader
+      result = fixed(name == "SV_RENDERTARGETARRAYINDEX" ? SignatureSemantic::RenderTargetArrayIndex : SignatureSemantic::ViewportArrayIndex, dxp::ComponentType::U32, 1, 1, 0);
     } else {
-      // SV_RenderTargetArrayIndex/SV_ViewportArrayIndex from a vertex shader need an optional feature bit in SFI0
       return std::unexpected(semantic_name + " can't be added as " + where);
     }
   }
