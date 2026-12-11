@@ -36,6 +36,20 @@ constexpr uint32_t kMaxUavBindPoint = 63;
 constexpr uint32_t kMaxInputBindPoint = 31;
 constexpr uint32_t kMaxOutputBindPoint = 7;
 
+namespace {
+/// The fields an input and an output declaration share, for adding either to the shader and its signature.
+struct SignatureDeclView {
+  const std::string& handle;
+  std::optional<uint32_t> register_index;
+  std::optional<bool> reverse_bind;
+  const std::string& semantic_name;
+  uint32_t semantic_index;
+  std::optional<dxp::ComponentType> comp_type;
+  std::optional<uint32_t> vector_size;
+  model::InterpolationMode interpolation;
+};
+}  // namespace
+
 dxp::ResourceTypeInfo TypeInfoOf(const AddResourceStep::TextureDecl& decl) {
   return {.dimension = decl.dimension};
 }
@@ -231,68 +245,143 @@ std::expected<dxp::AddResourceResults, std::string> Execute(const AddResourceSte
     return std::unexpected(std::move(r.error()));
   }
 
-  {
-    for (const auto& decl : step.inputs) {
-      uint32_t bind_point = 0;
-      if (decl.register_index.has_value()) {
-        bind_point = *decl.register_index;
-        if (bind_point > kMaxInputBindPoint) {
-          const std::string message = "add_resource: register_index " + std::to_string(bind_point) + " exceeds maximum " + std::to_string(kMaxInputBindPoint) + " for 'input'";
-          if (!fail_or_warn(message)) return std::unexpected(message);
-          continue;
+  // Inputs and outputs. With update_metadata each also becomes an element of the shader's signature chunk, which
+  // is what a pipeline links stages by: its register is chosen among the ones neither a declaration nor the
+  // signature uses (the signature lists registers the code never declares), and a value the input assembler or
+  // rasterizer generates goes after every other element, where the compiler puts it.
+  // (MSVC 19.50 crashes compiling this as a generic lambda over both declaration types)
+  const auto add_signature_decl = [&](bool input, const SignatureDeclView& decl,
+                                      const std::function<bool(uint32_t, uint32_t&, std::string&)>& declare) -> std::expected<void, std::string> {
+    const char* kind_name = input ? "input" : "output";
+    // A vertex shader has 32 output registers; a pixel shader 8 render targets (the limit recipes have always had)
+    const uint32_t max_bind_point = input || (step.update_metadata && ctx.program.program_type == ProgramType::VertexShader) ? kMaxInputBindPoint : kMaxOutputBindPoint;
+    {
+      const auto fail = [&](const std::string& why) -> bool {
+        const std::string message = std::string("add_resource: ") + kind_name + " '" + decl.handle + "': " + why;
+        return fail_or_warn(message);
+      };
+      std::optional<SignatureSemanticInfo> info;
+      std::unordered_set<uint32_t> occupied;
+      if (step.update_metadata) {
+        auto resolved = ctx.program.ResolveSignatureSemantic(input, decl.semantic_name, decl.semantic_index, decl.comp_type, decl.vector_size, decl.interpolation);
+        if (!resolved) {
+          if (!fail(resolved.error())) return std::unexpected("add_resource: " + std::string(kind_name) + " '" + decl.handle + "': " + resolved.error());
+          return {};
         }
-      } else {
-        const bool reverse = decl.reverse_bind.value_or(false);
-        bind_point = reverse ? ctx.program.FindNextAvailableInput(kMaxInputBindPoint, true) : ctx.program.FindNextAvailableInput(0U, false);
-        if (bind_point > kMaxInputBindPoint) {
-          const std::string message = "add_resource: auto-bind exhausted for 'input'";
-          if (!fail_or_warn(message)) return std::unexpected(message);
-          continue;
+        info = *resolved;
+        auto listed = ctx.program.SignatureRegisters(input);
+        if (!listed) {
+          if (!fail(listed.error())) return std::unexpected("add_resource: " + std::string(kind_name) + " '" + decl.handle + "': " + listed.error());
+          return {};
         }
+        occupied.insert(listed->begin(), listed->end());
       }
-      std::string decl_error;
-      if (!ctx.program.AddInputDeclaration(decl, bind_point, kMaxInputBindPoint, decl_error)) {
-        const std::string message = "add_resource: input '" + decl.handle + "': " + decl_error;
-        if (!fail_or_warn(message)) return std::unexpected(message);
-        continue;
+      for (uint32_t r = 0; r <= max_bind_point; ++r) {
+        const unsigned next = input ? ctx.program.FindNextAvailableInput(r, false) : ctx.program.FindNextAvailableOutput(r, false);
+        if (next != r) occupied.insert(r);  // declared by the shader
       }
-      const auto handle = decl.handle.empty() ? "" : decl.handle;
-      ctx.Bindings(BindingClass::Input)[handle] = bind_point;
-      add_new_binding(dxp::BindingClass::Input, handle, bind_point);
-      ++result.inputs_added;
-    }
-  }
 
-  {
-    for (const auto& decl : step.outputs) {
       uint32_t bind_point = 0;
-      if (decl.register_index.has_value()) {
+      bool pinned = decl.register_index.has_value();
+      if (pinned) {
         bind_point = *decl.register_index;
-        if (bind_point > kMaxOutputBindPoint) {
-          const std::string message = "add_resource: register_index " + std::to_string(bind_point) + " exceeds maximum " + std::to_string(kMaxOutputBindPoint) + " for 'output'";
+      } else if (info && !input && ctx.program.program_type == ProgramType::PixelShader) {
+        bind_point = decl.semantic_index;  // SV_Target<n> is o<n>
+        pinned = true;
+      }
+      if (pinned) {
+        if (bind_point > max_bind_point) {
+          const std::string message = "add_resource: register_index " + std::to_string(bind_point) + " exceeds maximum " + std::to_string(max_bind_point) + " for '" + kind_name + "'";
           if (!fail_or_warn(message)) return std::unexpected(message);
-          continue;
+          return {};
         }
+        if (info && !input && ctx.program.program_type == ProgramType::PixelShader && bind_point != decl.semantic_index) {
+          const std::string why = "SV_Target" + std::to_string(decl.semantic_index) + " must be in register " + std::to_string(decl.semantic_index);
+          if (!fail(why)) return std::unexpected("add_resource: " + std::string(kind_name) + " '" + decl.handle + "': " + why);
+          return {};
+        }
+      } else if (info && info->system_generated) {
+        uint32_t last = 0;
+        bool any = false;
+        for (uint32_t r = 0; r <= max_bind_point; ++r) {
+          if (occupied.contains(r)) {
+            last = r;
+            any = true;
+          }
+        }
+        bind_point = any ? last + 1 : 0;
       } else {
         const bool reverse = decl.reverse_bind.value_or(false);
-        bind_point = reverse ? ctx.program.FindNextAvailableOutput(kMaxOutputBindPoint, true) : ctx.program.FindNextAvailableOutput(0U, false);
-        if (bind_point > kMaxOutputBindPoint) {
-          const std::string message = "add_resource: auto-bind exhausted for 'output'";
-          if (!fail_or_warn(message)) return std::unexpected(message);
-          continue;
+        bind_point = reverse ? max_bind_point : 0U;
+        while (bind_point <= max_bind_point && occupied.contains(bind_point)) {
+          if (reverse) {
+            if (bind_point == 0) {
+              bind_point = max_bind_point + 1;
+              break;
+            }
+            --bind_point;
+          } else {
+            ++bind_point;
+          }
         }
       }
+      if (bind_point > max_bind_point) {
+        const std::string why = "auto-bind exhausted";
+        if (!fail(why)) return std::unexpected("add_resource: auto-bind exhausted for '" + std::string(kind_name) + "'");
+        return {};
+      }
+
+      // The declaration takes the chosen register; on a signature error it is taken back out
+      const auto original_instructions = info ? ctx.program.instructions : std::vector<Instruction>{};
       std::string decl_error;
-      if (!ctx.program.AddOutputDeclaration(decl, bind_point, kMaxOutputBindPoint, decl_error)) {
-        const std::string message = "add_resource: output '" + decl.handle + "': " + decl_error;
-        if (!fail_or_warn(message)) return std::unexpected(message);
-        continue;
+      const bool added = declare(max_bind_point, bind_point, decl_error);
+      if (!added) {
+        if (!fail(decl_error)) return std::unexpected("add_resource: " + std::string(kind_name) + " '" + decl.handle + "': " + decl_error);
+        return {};
+      }
+      if (info) {
+        SignatureElement element;
+        element.semantic_name = decl.semantic_name;
+        element.semantic_index = decl.semantic_index;
+        element.system_value = info->system_value;
+        element.comp_type = info->comp_type;
+        element.register_index = bind_point;
+        element.mask = (1U << info->vector_size) - 1U;
+        if (auto appended = ctx.program.AppendSignatureElement(input, element); !appended) {
+          ctx.program.instructions = original_instructions;
+          if (!fail(appended.error())) return std::unexpected("add_resource: " + std::string(kind_name) + " '" + decl.handle + "': " + appended.error());
+          return {};
+        }
       }
       const auto handle = decl.handle.empty() ? "" : decl.handle;
-      ctx.Bindings(BindingClass::Output)[handle] = bind_point;
-      add_new_binding(dxp::BindingClass::Output, handle, bind_point);
-      ++result.outputs_added;
+      ctx.Bindings(input ? BindingClass::Input : BindingClass::Output)[handle] = bind_point;
+      add_new_binding(input ? dxp::BindingClass::Input : dxp::BindingClass::Output, handle, bind_point);
+      if (input) {
+        ++result.inputs_added;
+      } else {
+        ++result.outputs_added;
+      }
+      changed = true;
     }
+    return {};
+  };
+  for (const auto& d : step.inputs) {
+    const SignatureDeclView view{d.handle, d.register_index, d.reverse_bind, d.semantic_name, d.semantic_index, d.comp_type, d.vector_size, d.interpolation_mode};
+    auto added = add_signature_decl(true, view, [&](uint32_t max_bind_point, uint32_t& bind_point, std::string& error) {
+      auto pinned = d;
+      pinned.register_index = bind_point;
+      return ctx.program.AddInputDeclaration(pinned, bind_point, max_bind_point, error);
+    });
+    if (!added) return std::unexpected(std::move(added.error()));
+  }
+  for (const auto& d : step.outputs) {
+    const SignatureDeclView view{d.handle, d.register_index, d.reverse_bind, d.semantic_name, d.semantic_index, d.comp_type, d.vector_size, model::InterpolationMode::Undefined};
+    auto added = add_signature_decl(false, view, [&](uint32_t max_bind_point, uint32_t& bind_point, std::string& error) {
+      auto pinned = d;
+      pinned.register_index = bind_point;
+      return ctx.program.AddOutputDeclaration(pinned, bind_point, max_bind_point, error);
+    });
+    if (!added) return std::unexpected(std::move(added.error()));
   }
 
   if (!step.temps.empty()) {
@@ -346,6 +435,28 @@ std::expected<void, std::string> Validate(const AddResourceStep& step, dxp::Vali
   if (step.name.empty()) {
     return std::unexpected("add_resource step requires a name");
   }
+
+  // Signature semantics: needed to update the signature chunks, meaningless without
+  const auto validate_signature = [&](const auto& decls, const char* kind_name) -> std::expected<void, std::string> {
+    for (const auto& d : decls) {
+      const bool described = !d.semantic_name.empty() || d.semantic_index != 0 || d.comp_type.has_value() || d.vector_size.has_value();
+      if (step.update_metadata && d.semantic_name.empty()) {
+        return std::unexpected(std::string("add_resource: ") + kind_name + " '" + d.handle + "' needs a semantic_name with update_metadata");
+      }
+      if (!step.update_metadata && described) {
+        return std::unexpected(std::string("add_resource: ") + kind_name + " '" + d.handle + "' has signature fields; set update_metadata: true on the step to write them");
+      }
+      if (d.vector_size && (*d.vector_size < 1 || *d.vector_size > 4)) {
+        return std::unexpected(std::string("add_resource: ") + kind_name + " '" + d.handle + "' vector_size must be 1..4");
+      }
+      if (d.comp_type && *d.comp_type != dxp::ComponentType::F32 && *d.comp_type != dxp::ComponentType::U32 && *d.comp_type != dxp::ComponentType::I32) {
+        return std::unexpected(std::string("add_resource: ") + kind_name + " '" + d.handle + "' comp_type must be F32, U32 or I32");
+      }
+    }
+    return {};
+  };
+  if (auto r = validate_signature(step.inputs, "input"); !r) return r;
+  if (auto r = validate_signature(step.outputs, "output"); !r) return r;
 
   for (const auto& d : step.uavs) {
     if (d.register_index.has_value()) {
@@ -430,6 +541,7 @@ auto AddResourceData::Compile() const -> std::expected<AddResourceStep, std::str
   step.name = name;
   step.condition = cond;
   step.required = required;
+  step.update_metadata = update_metadata;
 
   step.textures.reserve(textures.size());
   for (const auto& d : textures) {
@@ -520,6 +632,10 @@ auto AddResourceData::Compile() const -> std::expected<AddResourceStep, std::str
     if (d.interpolation.has_value()) {
       decl.interpolation_mode = *d.interpolation;
     }
+    decl.semantic_name = d.semantic_name;
+    decl.semantic_index = d.semantic_index;
+    decl.comp_type = d.comp_type;
+    decl.vector_size = d.vector_size;
     step.inputs.push_back(std::move(decl));
   }
   step.outputs.reserve(outputs.size());
@@ -528,6 +644,10 @@ auto AddResourceData::Compile() const -> std::expected<AddResourceStep, std::str
     decl.handle = d.handle;
     decl.register_index = d.register_index;
     decl.reverse_bind = d.reverse_bind;
+    decl.semantic_name = d.semantic_name;
+    decl.semantic_index = d.semantic_index;
+    decl.comp_type = d.comp_type;
+    decl.vector_size = d.vector_size;
     step.outputs.push_back(std::move(decl));
   }
   step.temps.reserve(temps.size());

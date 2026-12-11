@@ -27,6 +27,30 @@ enum class ProgramType : std::uint32_t {
   ComputeShader = 5,   ///< @c D3D11_SB_COMPUTE_SHADER
 };
 
+/// @brief One element of an input or output signature chunk (ISGN/OSGN, ISG1/OSG1, OSG5).
+struct SignatureElement {
+  std::string semantic_name;
+  uint32_t semantic_index = 0;
+  /// The element's system value (D3D_NAME). Signatures record SV_Target as Undefined.
+  SignatureSemantic system_value = SignatureSemantic::Undefined;
+  dxp::ComponentType comp_type = dxp::ComponentType::F32;  ///< F32, U32 or I32.
+  uint32_t register_index = 0;
+  uint32_t mask = 0xF;  ///< Components of the register the element occupies.
+};
+
+/// @brief What a semantic means for a signature element of one stage, and how its declaration is written.
+struct SignatureSemanticInfo {
+  SignatureSemantic system_value = SignatureSemantic::Undefined;  ///< The element's D3D_NAME (SV_Target: Undefined).
+  dxp::ComponentType comp_type = dxp::ComponentType::F32;
+  uint32_t vector_size = 4;
+  /// Declared with its NameToken (dcl_input_ps_siv/sgv, dcl_input_sgv, dcl_output_siv) rather than a plain dcl.
+  bool named_declaration = false;
+  /// Made by the input assembler or the rasterizer, not by the previous stage (SV_VertexID, SV_PrimitiveID, ...).
+  /// The compiler places these after every other element.
+  bool system_generated = false;
+  InterpolationMode interpolation = InterpolationMode::Undefined;  ///< Pixel shader inputs only.
+};
+
 struct ShaderProgram {
  public:
   ShaderProgram() : program_type(ProgramType::PixelShader) {}
@@ -190,6 +214,22 @@ struct ShaderProgram {
   /// @brief Serialize back to DXBC bytecode (rebuilds shader chunk, recomputes hash).
   /// @return Serialized bytes, or a specific error message.
   std::expected<std::vector<uint8_t>, std::string> Serialize();
+
+  /// @brief Check a semantic a recipe adds as an input (or output) of this shader stage and fill in what it implies.
+  /// Vertex and pixel shaders only. System values take their fixed type and width, and a pixel shader
+  /// SV_Position input is noperspective; a type, width or interpolation that contradicts them is an error.
+  [[nodiscard]] std::expected<SignatureSemanticInfo, std::string> ResolveSignatureSemantic(
+      bool input, const std::string& semantic_name, uint32_t semantic_index, std::optional<dxp::ComponentType> comp_type,
+      std::optional<uint32_t> vector_size, InterpolationMode interpolation) const;
+  /// @brief Registers the input (or output) signature chunks list, sorted. Empty without such a chunk.
+  [[nodiscard]] std::expected<std::vector<uint32_t>, std::string> SignatureRegisters(bool input) const;
+  /// @brief Whether the shader carries an input (or output) signature chunk.
+  [[nodiscard]] bool HasSignature(bool input) const;
+  /// @brief Add an element to every input (or output) signature chunk, keeping each chunk's format and its elements
+  /// ordered by register, and count its declaration in STAT. A pipeline links a stage by these chunks, not by the
+  /// dcl_input/dcl_output instructions. Leaves the chunks untouched on error (malformed table, missing chunk, a
+  /// semantic already present or a register already used).
+  std::expected<void, std::string> AppendSignatureElement(bool input, const SignatureElement& element);
 
   /// @brief Build a container report.
   dxp::PatchContainerReport BuildReport();

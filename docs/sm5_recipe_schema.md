@@ -95,12 +95,49 @@ shape; only the relevant fields are honored per declaration type:
 | `fields` | cbuffers | `{ name, type, width, offset, default, meta }` layout; recipe-side only, see [resource_declarations.md](resource_declarations.md) |
 | `meta` | textures, raw/structured, cbuffers, samplers, uavs | opaque metadata for hosts, reported verbatim and never interpreted |
 | `interpolation` | inputs | `InterpolationMode` key (`linear`, `constant`, …) |
+| `semantic_name` | inputs, outputs | the element's semantic (`TEXCOORD`, `SV_PrimitiveID`, `SV_Target`, …); needs `update_metadata` |
+| `semantic_index` | inputs, outputs | semantic index, default `0`; `SV_Target<n>` is always in `o<n>` |
+| `comp_type` | inputs, outputs | `F32` (default), `U32` or `I32`; system values have a fixed type |
+| `vector_size` | inputs, outputs | components, 1..4 (default 4); sets the declaration's mask (`v3.xy`) |
 | `mode` | samplers | `SamplerMode` key (`default`, `comparison`, `mono`) |
 | `kind` | uavs | `typed`, `raw`, or `structured` |
 | `stride` | structured_resources, uavs | byte stride (required for structured resources) |
 | `dimension` | textures | `ResourceDimension` key (`texture3d`, `texture2darray`, etc.) |
 | `globally_coherent` | uavs | bool |
 | `has_counter` | uavs | bool |
+
+### Signatures (`update_metadata`)
+
+A pipeline links stages by their signature chunks (ISGN/OSGN and the ISG1, OSG1
+and OSG5 variants), not by the `dcl_input`/`dcl_output` instructions, so an
+input or output added only to the code is invisible to the runtime. With
+`update_metadata: true` on the step, each of its `inputs` and `outputs` needs a
+`semantic_name` and becomes an element of every signature chunk of that kind:
+the chunk keeps its format and its register order, the semantic gets its system
+value, component type and masks as FXC would write them, and STAT counts the
+declaration. Vertex and pixel shaders only.
+
+| stage | inputs | outputs |
+|---|---|---|
+| vertex | any non-SV semantic; `SV_VertexID`, `SV_InstanceID` (`dcl_input_sgv`) | any non-SV semantic; `SV_Position`, `SV_ClipDistance`, `SV_CullDistance` (`dcl_output_siv`) |
+| pixel | any non-SV semantic; `SV_Position` (always noperspective), `SV_ClipDistance`, `SV_CullDistance`, `SV_RenderTargetArrayIndex`, `SV_ViewportArrayIndex` (`dcl_input_ps_siv`); `SV_PrimitiveID`, `SV_IsFrontFace`, `SV_SampleIndex` (`dcl_input_ps_sgv constant`) | `SV_Target` 0..7 only |
+
+The register is chosen among those neither a declaration nor the signature
+uses (signatures often list registers the code never reads). Values the input
+assembler or the rasterizer generates (`SV_VertexID`, `SV_InstanceID`,
+`SV_PrimitiveID`, `SV_IsFrontFace`, `SV_SampleIndex`) go after every other
+element, where the compiler places them. Adding a semantic the signature
+already has, a register it already uses, or a semantic the stage can't take
+fails; with `required: false` that element is skipped and leaves neither a
+declaration nor a signature element behind.
+
+```yaml
+- kind: add_resource
+  name: primitive_id
+  update_metadata: true
+  inputs:
+    - { handle: primitive, semantic_name: SV_PrimitiveID }   # -> dcl_input_ps_sgv constant v3.x, primitive_id
+```
 
 `temps` entries are either string handles or `{name, count}` arrays: a
 `count` declares a temp array of that many registers starting at the binding

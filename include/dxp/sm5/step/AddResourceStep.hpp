@@ -59,6 +59,10 @@ struct AddResourceStep {
     std::optional<bool> reverse_bind;        ///< Auto-bind reverse order: take the HIGHEST free slot (scan down from the max) instead of the lowest.
     model::InterpolationMode interpolation_mode = model::InterpolationMode::Linear;
     std::string handle;
+    std::string semantic_name;                       ///< Signature semantic (with `update_metadata`), e.g. TEXCOORD or SV_PrimitiveID.
+    uint32_t semantic_index = 0;                     ///< Signature semantic index.
+    std::optional<dxp::ComponentType> comp_type;     ///< F32, U32 or I32; system values imply theirs.
+    std::optional<uint32_t> vector_size;             ///< Components 1..4; system values imply theirs.
   };
 
   /// @brief Output signature binding declaration.
@@ -66,6 +70,10 @@ struct AddResourceStep {
     std::optional<uint32_t> register_index;  ///< Binding register index. Empty for next available, or a number for explicit.
     std::optional<bool> reverse_bind;        ///< Auto-bind reverse order: take the HIGHEST free slot (scan down from the max) instead of the lowest.
     std::string handle;
+    std::string semantic_name;                       ///< Signature semantic (with `update_metadata`), e.g. TEXCOORD, SV_Position or SV_Target.
+    uint32_t semantic_index = 0;                     ///< Signature semantic index.
+    std::optional<dxp::ComponentType> comp_type;     ///< F32, U32 or I32; system values imply theirs.
+    std::optional<uint32_t> vector_size;             ///< Components 1..4; system values imply theirs.
   };
 
   /// @brief Constant buffer binding declaration.
@@ -130,6 +138,9 @@ struct AddResourceStep {
 
   std::string name;
   bool required = true;
+  /// Also describe added inputs and outputs in the shader's signature chunks (ISGN/OSGN and their variants), so a
+  /// pipeline links them. Each input and output then needs a `semantic_name`.
+  bool update_metadata = false;
   std::optional<ConditionNode> condition;
 
   std::vector<TextureDecl> textures;

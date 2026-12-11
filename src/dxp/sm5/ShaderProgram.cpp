@@ -1288,11 +1288,28 @@ auto ShaderProgram::BuildUavDeclaration(const dxp::sm5::step::AddResourceStep::U
 }
 
 auto ShaderProgram::AddInputDeclaration(const dxp::sm5::step::AddResourceStep::InputDecl& decl, uint32_t& out_register_index, uint32_t max_bind_point, std::string& error) -> bool {
+  if (program_type == ProgramType::ComputeShader) {
+    error = "compute shaders have no input registers";
+    return false;
+  }
+  std::optional<SignatureSemanticInfo> info;
+  if (!decl.semantic_name.empty()) {
+    auto resolved = ResolveSignatureSemantic(true, decl.semantic_name, decl.semantic_index, decl.comp_type, decl.vector_size, decl.interpolation_mode);
+    if (!resolved) {
+      error = std::move(resolved.error());
+      return false;
+    }
+    info = *resolved;
+  } else if (decl.vector_size && (*decl.vector_size < 1 || *decl.vector_size > 4)) {
+    error = "vector_size must be 1..4";
+    return false;
+  }
+
   std::unordered_set<uint32_t> occupied;
   uint32_t insert_index = 0;
   for (uint32_t i = 0; i < instructions.size(); ++i) {
     const auto opcode = instructions[i].opcode;
-    if ((opcode == Opcode::DclInput || opcode == Opcode::DclInputPs || opcode == Opcode::DclInputPsSiv || opcode == Opcode::DclInputPsSgv) && !instructions[i].operands.empty() && !instructions[i].operands.front().index_entries.empty()) {
+    if ((opcode == Opcode::DclInput || opcode == Opcode::DclInputSgv || opcode == Opcode::DclInputSiv || opcode == Opcode::DclInputPs || opcode == Opcode::DclInputPsSiv || opcode == Opcode::DclInputPsSgv) && !instructions[i].operands.empty() && !instructions[i].operands.front().index_entries.empty()) {
       occupied.insert(*instructions[i].operands.front().index_entries[0].immediate_lo);
       insert_index = i + 1;
     }
@@ -1307,12 +1324,46 @@ auto ShaderProgram::AddInputDeclaration(const dxp::sm5::step::AddResourceStep::I
 
   step::AddResourceStep::InputDecl resolved_decl = decl;
   resolved_decl.register_index = out_register_index;
-  instructions.insert(instructions.begin() + static_cast<ptrdiff_t>(insert_index),
-                      BuildInputDeclaration(resolved_decl));
+  Instruction instruction = BuildInputDeclaration(resolved_decl);
+  const uint32_t width = info ? info->vector_size : decl.vector_size.value_or(4);
+  instruction.operands.front().component_mode = ENCODE_D3D10_SB_OPERAND_4_COMPONENT_SELECTION_MODE(D3D10_SB_OPERAND_4_COMPONENT_MASK_MODE) | (((1U << width) - 1U) << D3D10_SB_OPERAND_4_COMPONENT_MASK_SHIFT);
+  if (program_type == ProgramType::PixelShader) {
+    if (info) {
+      instruction.controls.input_interpolation_mode = static_cast<uint32_t>(info->interpolation);
+      if (info->named_declaration) {
+        // Rasterizer-generated values are dcl_input_ps_sgv; the interpolated ones (position, distances, indices) _siv
+        instruction.opcode = info->system_generated ? Opcode::DclInputPsSgv : Opcode::DclInputPsSiv;
+        instruction.controls.semantic_name = info->system_value;
+      }
+    }
+  } else {
+    // Only pixel shader inputs are interpolated
+    instruction.opcode = info && info->named_declaration ? Opcode::DclInputSgv : Opcode::DclInput;
+    instruction.controls.input_interpolation_mode.reset();
+    if (info && info->named_declaration) instruction.controls.semantic_name = info->system_value;
+  }
+  instructions.insert(instructions.begin() + static_cast<ptrdiff_t>(insert_index), std::move(instruction));
   return true;
 }
 
 auto ShaderProgram::AddOutputDeclaration(const dxp::sm5::step::AddResourceStep::OutputDecl& decl, uint32_t& out_register_index, uint32_t max_bind_point, std::string& error) -> bool {
+  if (program_type == ProgramType::ComputeShader) {
+    error = "compute shaders have no output registers";
+    return false;
+  }
+  std::optional<SignatureSemanticInfo> info;
+  if (!decl.semantic_name.empty()) {
+    auto resolved = ResolveSignatureSemantic(false, decl.semantic_name, decl.semantic_index, decl.comp_type, decl.vector_size, InterpolationMode::Undefined);
+    if (!resolved) {
+      error = std::move(resolved.error());
+      return false;
+    }
+    info = *resolved;
+  } else if (decl.vector_size && (*decl.vector_size < 1 || *decl.vector_size > 4)) {
+    error = "vector_size must be 1..4";
+    return false;
+  }
+
   std::unordered_set<uint32_t> occupied;
   uint32_t insert_index = 0;
   for (uint32_t i = 0; i < instructions.size(); ++i) {
@@ -1332,8 +1383,14 @@ auto ShaderProgram::AddOutputDeclaration(const dxp::sm5::step::AddResourceStep::
 
   step::AddResourceStep::OutputDecl resolved_decl = decl;
   resolved_decl.register_index = out_register_index;
-  instructions.insert(instructions.begin() + static_cast<ptrdiff_t>(insert_index),
-                      BuildOutputDeclaration(resolved_decl));
+  Instruction instruction = BuildOutputDeclaration(resolved_decl);
+  const uint32_t width = info ? info->vector_size : decl.vector_size.value_or(4);
+  instruction.operands.front().component_mode = ENCODE_D3D10_SB_OPERAND_4_COMPONENT_SELECTION_MODE(D3D10_SB_OPERAND_4_COMPONENT_MASK_MODE) | (((1U << width) - 1U) << D3D10_SB_OPERAND_4_COMPONENT_MASK_SHIFT);
+  if (info && info->named_declaration) {
+    instruction.opcode = Opcode::DclOutputSiv;
+    instruction.controls.semantic_name = info->system_value;
+  }
+  instructions.insert(instructions.begin() + static_cast<ptrdiff_t>(insert_index), std::move(instruction));
   return true;
 }
 

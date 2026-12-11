@@ -81,6 +81,9 @@
                      },
                      "uavs": {
                         "$ref": "#/$defs/std::vector<dxp::sm5::step::AddResourceDeclData>"
+                     },
+                     "update_metadata": {
+                        "type": "boolean"
                      }
                   },
                   "additionalProperties": false,
@@ -343,6 +346,103 @@
          "type": "number",
          "minimum": -1.7976931348623157E308,
          "maximum": 1.7976931348623157E308
+      },
+      "dxp::ComponentType": {
+         "type": "string",
+         "oneOf": [
+            {
+               "title": "Invalid",
+               "const": "Invalid"
+            },
+            {
+               "title": "I1",
+               "const": "I1"
+            },
+            {
+               "title": "I16",
+               "const": "I16"
+            },
+            {
+               "title": "U16",
+               "const": "U16"
+            },
+            {
+               "title": "I32",
+               "const": "I32"
+            },
+            {
+               "title": "U32",
+               "const": "U32"
+            },
+            {
+               "title": "I64",
+               "const": "I64"
+            },
+            {
+               "title": "U64",
+               "const": "U64"
+            },
+            {
+               "title": "F16",
+               "const": "F16"
+            },
+            {
+               "title": "F32",
+               "const": "F32"
+            },
+            {
+               "title": "F64",
+               "const": "F64"
+            },
+            {
+               "title": "SNormF16",
+               "const": "SNormF16"
+            },
+            {
+               "title": "UNormF16",
+               "const": "UNormF16"
+            },
+            {
+               "title": "SNormF32",
+               "const": "SNormF32"
+            },
+            {
+               "title": "UNormF32",
+               "const": "UNormF32"
+            },
+            {
+               "title": "SNormF64",
+               "const": "SNormF64"
+            },
+            {
+               "title": "UNormF64",
+               "const": "UNormF64"
+            },
+            {
+               "title": "PackedS8x32",
+               "const": "PackedS8x32"
+            },
+            {
+               "title": "PackedU8x32",
+               "const": "PackedU8x32"
+            },
+            {
+               "title": "U8",
+               "const": "U8"
+            },
+            {
+               "title": "I8",
+               "const": "I8"
+            },
+            {
+               "title": "F8_E4M3FN",
+               "const": "F8_E4M3FN"
+            },
+            {
+               "title": "F8_E5M2",
+               "const": "F8_E5M2"
+            }
+         ]
       },
       "dxp::ConditionData": {
          "type": "object",
@@ -1446,6 +1546,9 @@
          "items": {
             "type": "object",
             "properties": {
+               "comp_type": {
+                  "$ref": "#/$defs/dxp::ComponentType"
+               },
                "dimension": {
                   "$ref": "#/$defs/dxp::sm5::model::ResourceDimension"
                },
@@ -1478,101 +1581,7 @@
                            "$ref": "#/$defs/uint32_t"
                         },
                         "type": {
-                           "type": "string",
-                           "oneOf": [
-                              {
-                                 "title": "Invalid",
-                                 "const": "Invalid"
-                              },
-                              {
-                                 "title": "I1",
-                                 "const": "I1"
-                              },
-                              {
-                                 "title": "I16",
-                                 "const": "I16"
-                              },
-                              {
-                                 "title": "U16",
-                                 "const": "U16"
-                              },
-                              {
-                                 "title": "I32",
-                                 "const": "I32"
-                              },
-                              {
-                                 "title": "U32",
-                                 "const": "U32"
-                              },
-                              {
-                                 "title": "I64",
-                                 "const": "I64"
-                              },
-                              {
-                                 "title": "U64",
-                                 "const": "U64"
-                              },
-                              {
-                                 "title": "F16",
-                                 "const": "F16"
-                              },
-                              {
-                                 "title": "F32",
-                                 "const": "F32"
-                              },
-                              {
-                                 "title": "F64",
-                                 "const": "F64"
-                              },
-                              {
-                                 "title": "SNormF16",
-                                 "const": "SNormF16"
-                              },
-                              {
-                                 "title": "UNormF16",
-                                 "const": "UNormF16"
-                              },
-                              {
-                                 "title": "SNormF32",
-                                 "const": "SNormF32"
-                              },
-                              {
-                                 "title": "UNormF32",
-                                 "const": "UNormF32"
-                              },
-                              {
-                                 "title": "SNormF64",
-                                 "const": "SNormF64"
-                              },
-                              {
-                                 "title": "UNormF64",
-                                 "const": "UNormF64"
-                              },
-                              {
-                                 "title": "PackedS8x32",
-                                 "const": "PackedS8x32"
-                              },
-                              {
-                                 "title": "PackedU8x32",
-                                 "const": "PackedU8x32"
-                              },
-                              {
-                                 "title": "U8",
-                                 "const": "U8"
-                              },
-                              {
-                                 "title": "I8",
-                                 "const": "I8"
-                              },
-                              {
-                                 "title": "F8_E4M3FN",
-                                 "const": "F8_E4M3FN"
-                              },
-                              {
-                                 "title": "F8_E5M2",
-                                 "const": "F8_E5M2"
-                              }
-                           ]
+                           "$ref": "#/$defs/dxp::ComponentType"
                         },
                         "width": {
                            "$ref": "#/$defs/uint32_t"
@@ -1622,10 +1631,19 @@
                "reverse_bind": {
                   "type": "boolean"
                },
+               "semantic_index": {
+                  "$ref": "#/$defs/uint32_t"
+               },
+               "semantic_name": {
+                  "type": "string"
+               },
                "space": {
                   "$ref": "#/$defs/std::variant<std::string,uint32_t>"
                },
                "stride": {
+                  "$ref": "#/$defs/uint32_t"
+               },
+               "vector_size": {
                   "$ref": "#/$defs/uint32_t"
                }
             },

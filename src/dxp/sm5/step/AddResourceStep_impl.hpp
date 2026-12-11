@@ -55,6 +55,10 @@ struct AddResourceDeclData {
   std::optional<ResourceDimension> dimension;
   std::optional<bool> globally_coherent;
   std::optional<bool> has_counter;
+  std::string semantic_name;                    ///< inputs/outputs: signature semantic (with `update_metadata`).
+  uint32_t semantic_index = 0;                  ///< inputs/outputs: signature semantic index.
+  std::optional<dxp::ComponentType> comp_type;  ///< inputs/outputs: F32, U32 or I32.
+  std::optional<uint32_t> vector_size;          ///< inputs/outputs: components 1..4.
   std::vector<dxp::detail::CBufferFieldData> fields;  ///< cbuffers: field layout; `elements` is derived when omitted.
   glz::generic meta;  ///< Opaque consumer metadata, reported verbatim (null = absent; see CBufferFieldData).
 };
@@ -70,6 +74,7 @@ struct AddResourceData {
   std::string name;
   ::dxp::ConditionData condition;
   bool required = true;
+  bool update_metadata = false;
 
   std::vector<AddResourceDeclData> textures;
   std::vector<AddResourceDeclData> raw_resources;
