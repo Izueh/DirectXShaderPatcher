@@ -1,10 +1,13 @@
 #include <atomic>
 #include <iostream>
+#include <set>
+#include <string>
 #include <thread>
 #include "dxp/sm6/ExecutionContext.hpp"
 #include "dxp/sm6/Recipe.hpp"
 #include "dxp/sm6/step/common/Emit.hpp"
 #include "dxp/sm6/step/DeclareFunctionStep_impl.hpp"
+#include "llvm/IR/Constants.h"
 #include "tests/helper/TestHelper.hpp"
 
 namespace {
@@ -309,6 +312,64 @@ steps:
   Check(output.program.Verify().has_value(), "Patched texture shader must validate after serialization");
 }
 
+// Resource symbols must be undef, as DXC writes them: vkd3d-proton crashes on globals.
+void TestResourceSymbols(const std::vector<uint8_t>& shader) {
+  const auto yaml = [](const std::string& space, bool strip_reflection) {
+    return std::string(strip_reflection ? "serialization: {strip_reflection: true}\n" : "") + R"(steps:
+  - kind: add_resource
+    name: resources
+    cbuffers: [{handle: added_cbuffer, size: 16, space: )"
+           + space + R"(, fields: [{name: values, type: F32, width: 4, offset: 0}]}]
+    textures: [{handle: added_texture, kind: Texture2D, space: )"
+           + space + R"(}]
+    uavs: [{handle: added_uav, kind: RawBuffer, element_type: U32, vector_width: 1, space: )"
+           + space + R"(}]
+    samplers: [{handle: added_sampler, space: )"
+           + space + R"(}]
+  - kind: apply_rule  # declarations alone don't modify the shader
+    name: touch
+    rewrite_mode: before
+    rule:
+      match: [{opcode: ret}]
+      emit:
+        - opcode: add
+          result_component_type: I32
+          operands: [{index: 0, kind: constant, constant_int_values: [1]}, {index: 1, kind: constant, constant_int_values: [1]}]
+)";
+  };
+  for (const bool strip_reflection : {false, true}) {
+    const std::string suffix = strip_reflection ? " (strip_reflection)" : "";
+    auto result = Run(yaml("7", strip_reflection), shader);
+    if (!Check(result.has_value(), result ? "" : result.error())) continue;
+    // Patching again with the same names must keep them unique
+    result = Run(yaml("8", strip_reflection), result->output_bytes);
+    if (!Check(result.has_value(), result ? "" : result.error())) continue;
+    dxp::sm6::ExecutionContext output;
+    if (!Load(result->output_bytes, output)) continue;
+
+    unsigned added = 0;
+    std::set<std::string> names;
+    const auto check = [&](const auto& resources) {
+      for (const auto& resource : resources) {
+        Check(llvm::isa<llvm::UndefValue>(resource->GetGlobalSymbol()), "Resource symbols must be undef" + suffix);
+        if (resource->GetSpaceID() != 7 && resource->GetSpaceID() != 8) continue;
+        ++added;
+        names.insert(resource->GetGlobalName());
+      }
+    };
+    const auto* dxil = output.program.GetDxilModule();
+    check(dxil->GetCBuffers());
+    check(dxil->GetSRVs());
+    check(dxil->GetUAVs());
+    check(dxil->GetSamplers());
+    Check(added == 8, "Every added resource must survive serialization" + suffix);
+    Check(strip_reflection || names.size() == 8, "Added resources must have unique names");
+    for (const auto* name : {"added_cbuffer", "added_texture", "added_uav", "added_sampler", "llvm.used"}) {
+      Check(output.program.GetModule()->getNamedValue(name) == nullptr, std::string("No global may be left for ") + name + suffix);
+    }
+  }
+}
+
 void TestScalarCpp(const std::vector<uint8_t>& shader) {
   dxp::sm6::ExecutionContext context;
   if (!Load(shader, context)) return;
@@ -477,6 +538,7 @@ int main() {
   TestNestedAndCleanup(shader);
   TestResourceHelpers(shader);
   TestTextureHandles(shader);
+  TestResourceSymbols(shader);
   TestVoidHelpers(shader);
   TestScalarCpp(shader);
   TestLocalStorageAndPatchRoot(shader);
@@ -487,6 +549,7 @@ int main() {
     if (!ReadFile((RepoRootPath() / (std::string("tests/shaders/sm6_rule_patterns.") + profile + ".cso")).string(), legacy_shader)) return 1;
     TestResourceHelpers(legacy_shader, false);
     TestTextureHandles(legacy_shader);
+    TestResourceSymbols(legacy_shader);
   }
   return failures == 0 ? 0 : 1;
 }
