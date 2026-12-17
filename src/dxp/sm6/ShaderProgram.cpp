@@ -392,15 +392,32 @@ auto HasRegisterIndexConflict(const std::vector<std::unique_ptr<T>>& resources, 
   });
 }
 
-auto HasGlobalNameConflict(const llvm::Module& module, const std::string& name) -> bool {
-  return module.getNamedValue(name) != nullptr;
+/// @brief Call fn for every resource of every class.
+template <typename Fn>
+void ForEachResource(const hlsl::DxilModule& dxil_module, const Fn& fn) {
+  for (const auto& resource : dxil_module.GetCBuffers()) fn(*resource);
+  for (const auto& resource : dxil_module.GetSRVs()) fn(*resource);
+  for (const auto& resource : dxil_module.GetUAVs()) fn(*resource);
+  for (const auto& resource : dxil_module.GetSamplers()) fn(*resource);
 }
 
-void KeepGlobalAlive(hlsl::DxilModule& dxil_module, llvm::GlobalVariable* global_var) {
-  auto& used = dxil_module.GetLLVMUsed();
-  if (std::ranges::find(used, global_var) == used.end()) {
-    used.push_back(global_var);
-  }
+/// @brief Whether a global or a resource (serialized ones have no global) has the name.
+auto HasGlobalNameConflict(const hlsl::DxilModule& dxil_module, const std::string& name) -> bool {
+  bool conflict = dxil_module.GetModule()->getNamedValue(name) != nullptr;
+  ForEachResource(dxil_module, [&](const hlsl::DxilResourceBase& resource) { conflict |= resource.GetGlobalName() == name; });
+  return conflict;
+}
+
+/// @brief Replace resource globals with undef, as DXC does outside libraries (UpdateResourceSymbols).
+/// vkd3d-proton skips resources that have a global and crashes on their handles.
+void UndefineResourceSymbols(const hlsl::DxilModule& dxil_module) {
+  ForEachResource(dxil_module, [](hlsl::DxilResourceBase& resource) {
+    auto* global_var = llvm::dyn_cast_or_null<llvm::GlobalVariable>(resource.GetGlobalSymbol());
+    if (global_var == nullptr) return;
+    resource.SetGlobalSymbol(llvm::UndefValue::get(global_var->getType()));
+    global_var->removeDeadConstantUsers();
+    if (global_var->use_empty()) global_var->eraseFromParent();
+  });
 }
 
 auto GetOrCreateCBufferType(llvm::Module& mod, const dxp::sm6::CBufferDesc& desc) -> llvm::StructType* {
@@ -484,13 +501,13 @@ auto GetOrCreateResolvedCBufferType(llvm::Module& mod, const dxp::sm6::CBufferDe
 }
 
 /// @brief Generate a unique global name by appending numeric suffixes.
-std::string MakeUniqueGlobalName(llvm::Module& mod, const std::string& baseName) {
-  if (!HasGlobalNameConflict(mod, baseName)) {
+std::string MakeUniqueGlobalName(const hlsl::DxilModule& dxil_module, const std::string& baseName) {
+  if (!HasGlobalNameConflict(dxil_module, baseName)) {
     return baseName;
   }
   for (unsigned suffix = 1; suffix != 0; ++suffix) {
     const std::string candidate = baseName + std::to_string(suffix);
-    if (!HasGlobalNameConflict(mod, candidate)) {
+    if (!HasGlobalNameConflict(dxil_module, candidate)) {
       return candidate;
     }
   }
@@ -498,23 +515,26 @@ std::string MakeUniqueGlobalName(llvm::Module& mod, const std::string& baseName)
 }
 
 /// @brief Create a named GlobalVariable for a cbuffer resource.
-llvm::GlobalVariable* CreateCBufferSymbol(llvm::Module& mod, dxp::sm6::CBufferDesc& desc, llvm::StructType*& out_type) {
-  desc.name = MakeUniqueGlobalName(mod, desc.name);
+llvm::GlobalVariable* CreateCBufferSymbol(const hlsl::DxilModule& dxil_module, dxp::sm6::CBufferDesc& desc, llvm::StructType*& out_type) {
+  auto& mod = *dxil_module.GetModule();
+  desc.name = MakeUniqueGlobalName(dxil_module, desc.name);
   out_type = GetOrCreateResolvedCBufferType(mod, desc);
   return new llvm::GlobalVariable(mod, out_type, false, llvm::GlobalValue::ExternalLinkage, nullptr, desc.name);
 }
 
 /// @brief Create a named GlobalVariable for a texture resource.
-llvm::GlobalVariable* CreateTextureSymbol(llvm::Module& mod, dxp::sm6::TextureResourceDesc& desc) {
-  desc.name = MakeUniqueGlobalName(mod, desc.name);
+llvm::GlobalVariable* CreateTextureSymbol(const hlsl::DxilModule& dxil_module, dxp::sm6::TextureResourceDesc& desc) {
+  auto& mod = *dxil_module.GetModule();
+  desc.name = MakeUniqueGlobalName(dxil_module, desc.name);
   auto* struct_type = GetOrCreateTextureType(mod, desc);
   if (struct_type == nullptr) return nullptr;
   return new llvm::GlobalVariable(mod, struct_type, false, llvm::GlobalValue::ExternalLinkage, nullptr, desc.name);
 }
 
 /// @brief Create or retrieve a named GlobalVariable for a sampler resource.
-llvm::GlobalVariable* EnsureSamplerGlobal(llvm::Module& mod, dxp::sm6::SamplerDesc& desc) {
-  desc.name = MakeUniqueGlobalName(mod, desc.name);
+llvm::GlobalVariable* EnsureSamplerGlobal(const hlsl::DxilModule& dxil_module, dxp::sm6::SamplerDesc& desc) {
+  auto& mod = *dxil_module.GetModule();
+  desc.name = MakeUniqueGlobalName(dxil_module, desc.name);
   auto* struct_type = GetOrCreateMarkerStructType(mod, desc.name + "_Sampler_t");
   auto* global_var = mod.getGlobalVariable(desc.name);
   if (global_var == nullptr) {
@@ -869,7 +889,7 @@ auto ShaderProgram::AddCBuffer(const CBufferDesc& desc) -> std::expected<void, s
   }
 
   llvm::StructType* cbuffer_type = nullptr;
-  auto* sym = CreateCBufferSymbol(*module, resolved, cbuffer_type);
+  auto* sym = CreateCBufferSymbol(*dxil_module, resolved, cbuffer_type);
   if (resolved.schema.has_value()) {
     MaybeAnnotateCBufferType(*dxil_module, cbuffer_type, *resolved.schema);
   } else {
@@ -912,7 +932,7 @@ auto ShaderProgram::AddTextureSRV(const TextureResourceDesc& desc) -> std::expec
     return std::unexpected("add_resource: texture SRV binding already exists: space=" + std::to_string(srv_space) + " register=" + std::to_string(srv_reg));
   }
 
-  auto* sym = CreateTextureSymbol(*module, resolved);
+  auto* sym = CreateTextureSymbol(*dxil_module, resolved);
   if (sym == nullptr) {
     return std::unexpected("add_resource: failed to create texture symbol for " + resolved.name);
   }
@@ -963,7 +983,7 @@ auto ShaderProgram::AddTextureUAV(const TextureResourceDesc& desc) -> std::expec
     return std::unexpected("add_resource: texture UAV binding already exists: space=" + std::to_string(uav_space) + " register=" + std::to_string(uav_reg));
   }
 
-  auto* sym = CreateTextureSymbol(*module, resolved);
+  auto* sym = CreateTextureSymbol(*dxil_module, resolved);
   if (sym == nullptr) {
     return std::unexpected("add_resource: failed to create texture symbol for " + resolved.name);
   }
@@ -1006,8 +1026,7 @@ auto ShaderProgram::AddSampler(const SamplerDesc& desc) -> std::expected<void, s
     return std::unexpected("add_resource: sampler binding already exists: space=" + std::to_string(samp_space) + " register=" + std::to_string(samp_reg));
   }
 
-  auto* global_var = EnsureSamplerGlobal(*module, resolved);
-  KeepGlobalAlive(*dxil_module, global_var);
+  auto* global_var = EnsureSamplerGlobal(*dxil_module, resolved);
 
   auto sampler = std::make_unique<hlsl::DxilSampler>();
   sampler->SetGlobalSymbol(global_var);
@@ -1160,11 +1179,13 @@ auto ShaderProgram::Serialize(bool strip_reflection) -> std::expected<std::vecto
 
   if (dxil_module != nullptr) {
     if (auto* op = dxil_module->GetOP()) op->RefreshCache();
-    dxil_module->EmitLLVMUsed();
+    const auto* model = dxil_module->GetShaderModel();
+    dxil_module->ClearLLVMUsed();
+    if (!model->IsLib()) UndefineResourceSymbols(*dxil_module);
     dxil_module->CollectShaderFlagsForModule();
     // Which outputs each input feeds (PSV0's dependency tables): recomputed as DXC does when it compiles, as the
     // patch may have changed the signatures or the code between them
-    if (const auto* model = dxil_module->GetShaderModel(); model != nullptr && !model->IsCS() && !model->IsLib()) {
+    if (!model->IsCS() && !model->IsLib()) {
       llvm::legacy::PassManager passes;
       passes.add(llvm::createComputeViewIdStatePass());
       passes.run(*module);
@@ -1172,27 +1193,20 @@ auto ShaderProgram::Serialize(bool strip_reflection) -> std::expected<std::vecto
     dxil_module->ReEmitDxilResources();
     dxil_module->UpgradeToMinValidatorVersion();
     dxil_module->UpdateValidatorVersionMetadata();
-    dxil_module->ClearLLVMUsed();
     if (auto* op = dxil_module->GetOP()) op->RefreshCache();
   }
   if (auto verify_result = Verify(); !verify_result) {
     return std::unexpected("serialize: " + verify_result.error());
   }
-  if (strip_reflection) {
-    // Stripping reflection erases globals nothing uses, and the resource symbols are referenced by the DxilModule
-    // only (not through LLVM uses). Keep them while the container is written.
+  if (strip_reflection && dxil_module->GetShaderModel()->IsLib()) {
+    // Stripping reflection erases unused globals, and only the DxilModule references a library's resource symbols.
+    // Keep them while the container is written.
     std::vector<llvm::Constant*> symbols;
-    const auto keep = [&](const auto& resources) {
-      for (const auto& resource : resources) {
-        if (auto* symbol = llvm::dyn_cast_or_null<llvm::GlobalValue>(resource->GetGlobalSymbol())) {
-          symbols.push_back(llvm::ConstantExpr::getPointerCast(symbol, llvm::Type::getInt8PtrTy(module->getContext())));
-        }
+    ForEachResource(*dxil_module, [&](const hlsl::DxilResourceBase& resource) {
+      if (auto* symbol = llvm::dyn_cast_or_null<llvm::GlobalValue>(resource.GetGlobalSymbol())) {
+        symbols.push_back(llvm::ConstantExpr::getPointerCast(symbol, llvm::Type::getInt8PtrTy(module->getContext())));
       }
-    };
-    keep(dxil_module->GetCBuffers());
-    keep(dxil_module->GetSRVs());
-    keep(dxil_module->GetUAVs());
-    keep(dxil_module->GetSamplers());
+    });
     if (!symbols.empty()) {
       auto* type = llvm::ArrayType::get(llvm::Type::getInt8PtrTy(module->getContext()), symbols.size());
       auto* used = new llvm::GlobalVariable(*module, type, false, llvm::GlobalValue::AppendingLinkage, llvm::ConstantArray::get(type, symbols), "llvm.used");
