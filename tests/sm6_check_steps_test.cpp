@@ -391,6 +391,54 @@ steps:
   return true;
 }
 
+// Test 10: conditions compare counts with literals
+bool TestCompareCounts() {
+  std::vector<uint8_t> input_shader;
+  if (!ReadFile((RepoRootPath() / "tests/shaders/0x56C468C3.cs_6_6.cso").string(), input_shader)) {
+    std::cerr << "Test 10: failed to read test shader.\n";
+    return false;
+  }
+
+  struct Case {
+    const char* condition;
+    bool runs;
+  };
+  const Case cases[] = {
+      {"gt: {lhs: count_ops.Frc, rhs: 0}", true},
+      {"lt: {lhs: 0, rhs: count_ops.Frc}", true},
+      {"eq: {lhs: count_ops.Frc, rhs: 0}", false},
+      {"eq: {lhs: count_ops.NonExistentOp, rhs: 0}", true},
+  };
+
+  bool passed = true;
+  for (const Case& test_case : cases) {
+    std::string yaml = R"(
+steps:
+  - {kind: check_opcode_count, name: count_ops, dxil_opcodes: [Frc, NonExistentOp]}
+  - kind: check_resource_count
+    name: gated
+    condition: {)";
+    yaml += test_case.condition;
+    yaml += "}\n";
+    const auto recipe = dxp::sm6::Recipe::ParseFromText(yaml);
+    if (!recipe) {
+      std::cerr << "Test 10 failed to parse: " << recipe.error() << "\n";
+      return false;
+    }
+    const auto result = recipe->Execute(input_shader);
+    if (!result) {
+      std::cerr << "Test 10 execution failed: " << result.error() << "\n";
+      return false;
+    }
+    if ((result->steps.size() == 2) != test_case.runs) {
+      std::cerr << "Test 10: '" << test_case.condition << "' should be " << (test_case.runs ? "true" : "false") << "\n";
+      passed = false;
+    }
+  }
+  if (passed) std::cout << "Test 10 passed: counts compare with literals.\n";
+  return passed;
+}
+
 }  // namespace
 
 int main(int argc, [[maybe_unused]] char** argv_) {
@@ -412,6 +460,7 @@ int main(int argc, [[maybe_unused]] char** argv_) {
   all_passed &= TestCombinedSteps();
   all_passed &= TestCheckShaderVersionMatches();
   all_passed &= TestCheckShaderVersionMismatch();
+  all_passed &= TestCompareCounts();
 
   if (all_passed) {
     std::cout << "All check steps tests passed.\n";

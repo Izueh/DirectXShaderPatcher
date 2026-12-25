@@ -170,7 +170,9 @@ Exactly one of the following keys per condition object (plus optional `not`):
 Comparison operands are typed: string values are treated as variable references
 (resolved via dot notation or the variable store), everything else as a literal,
 so both `eq: {lhs: count_ops.Frc, rhs: 3}` and `eq: {lhs: 3, rhs: count_ops.Frc}`
-are valid. Missing values resolve to `false`.
+are valid. Numbers of different types compare by value. A bool can only be
+compared with another bool; comparing it with a number is always `false`, even
+with `ne`. Missing values resolve to `false`.
 
 ```yaml
 steps:
