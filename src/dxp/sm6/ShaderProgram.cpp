@@ -420,35 +420,31 @@ void UndefineResourceSymbols(const hlsl::DxilModule& dxil_module) {
   });
 }
 
+/// @brief Get or create a named struct with the given body.
+auto GetOrCreateStructType(llvm::Module& mod, const std::string& name, llvm::ArrayRef<llvm::Type*> elements, bool packed) -> llvm::StructType* {
+  // The context outlives the patch, so an earlier patch may have used the name
+  // for another body. Try numeric suffixes in order, so a repeated patch finds
+  // its struct again and gives the same bytes.
+  for (unsigned suffix = 0;; ++suffix) {
+    const std::string candidate = suffix == 0 ? name : name + "." + std::to_string(suffix);
+    auto* struct_type = mod.getTypeByName(candidate);
+    if (struct_type == nullptr) return llvm::StructType::create(mod.getContext(), elements, candidate, packed);
+    if (struct_type->elements() == elements && struct_type->isPacked() == packed) return struct_type;
+  }
+}
+
 auto GetOrCreateCBufferType(llvm::Module& mod, const dxp::sm6::CBufferDesc& desc) -> llvm::StructType* {
-  auto& ctx = mod.getContext();
-  auto* struct_type = mod.getTypeByName(desc.name + "_t");
-  if (struct_type == nullptr) {
-    struct_type = llvm::StructType::create(ctx, desc.name + "_t");
-  }
-  if (struct_type->isOpaque()) {
-    const unsigned dw_count = std::max(1U, (desc.size_in_bytes + 3U) / 4U);
-    auto* arr = llvm::ArrayType::get(llvm::Type::getInt32Ty(ctx), dw_count);
-    llvm::Type* const kEls[] = {arr};
-    struct_type->setBody(kEls, false);
-  }
-  return struct_type;
+  const unsigned dw_count = std::max(1U, (desc.size_in_bytes + 3U) / 4U);
+  llvm::Type* const kEls[] = {llvm::ArrayType::get(llvm::Type::getInt32Ty(mod.getContext()), dw_count)};
+  return GetOrCreateStructType(mod, desc.name + "_t", kEls, false);
 }
 
 auto GetOrCreateCBufferSchemaType(llvm::Module& mod, const dxp::sm6::CBufferSchema& schema) -> llvm::StructType* {
-  auto& ctx = mod.getContext();
-  auto* struct_type = mod.getTypeByName(schema.type_name);
-  if (struct_type == nullptr) {
-    struct_type = llvm::StructType::create(ctx, schema.type_name);
-  }
-  if (struct_type->isOpaque()) {
-    std::vector<llvm::Type*> element_types;
-    std::vector<int> field_mapping;
-    BuildCBufferSchemaLayout(schema, ctx, element_types, field_mapping);
-    const bool packed = !CanUseUnpackedCBufferLayout(mod.getDataLayout(), schema, element_types, field_mapping);
-    struct_type->setBody(element_types, packed);
-  }
-  return struct_type;
+  std::vector<llvm::Type*> element_types;
+  std::vector<int> field_mapping;
+  BuildCBufferSchemaLayout(schema, mod.getContext(), element_types, field_mapping);
+  const bool packed = !CanUseUnpackedCBufferLayout(mod.getDataLayout(), schema, element_types, field_mapping);
+  return GetOrCreateStructType(mod, schema.type_name, element_types, packed);
 }
 
 auto GetOrCreateMarkerStructType(llvm::Module& mod, const std::string& name) -> llvm::StructType* {
