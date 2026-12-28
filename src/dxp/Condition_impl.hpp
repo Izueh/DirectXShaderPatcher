@@ -68,7 +68,7 @@ struct ConditionResolver {
   const Context& ctx_;
 };
 
-/// @brief Type-safe comparison over ConditionValue; mismatched types return false.
+/// @brief Comparison over ConditionValue; numbers compare by value, other mismatched types return false.
 bool EvaluateComparison(Operation operation, const ConditionValue& lhs, const ConditionValue& rhs);
 
 /// @brief Evaluates a ConditionNode against a resolver.
