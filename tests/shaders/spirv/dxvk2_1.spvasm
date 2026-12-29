@@ -1,0 +1,448 @@
+; SPIR-V
+; Version: 1.3
+; Generator: Khronos; 0
+; Bound: 244
+; Schema: 0
+               OpCapability Shader
+               OpCapability ImageQuery
+               OpCapability DemoteToHelperInvocation
+               OpCapability DerivativeControl
+               OpCapability RuntimeDescriptorArray
+               OpExtension "SPV_EXT_demote_to_helper_invocation"
+               OpExtension "SPV_EXT_descriptor_indexing"
+          %1 = OpExtInstImport "GLSL.std.450"
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint Fragment %main "main" %oC0 %gl_PointCoord %in_Texcoord0
+               OpExecutionMode %main OriginUpperLeft
+          %3 = OpString "FS_230df6b45a3a48c45aea7dcac9868825d5f8e3cd"
+               OpSource Unknown 0 %3
+               OpName %cbuffer_t "cbuffer_t"
+               OpMemberName %cbuffer_t 0 "i"
+               OpMemberName %cbuffer_t 1 "f"
+               OpName %c "c"
+               OpName %v "v"
+               OpName %ps_main "ps_main"
+               OpName %render_state "render_state"
+               OpName %render_state_t "render_state_t"
+               OpMemberName %render_state_t 0 "fog_color"
+               OpMemberName %render_state_t 1 "fog_scale"
+               OpMemberName %render_state_t 2 "fog_end"
+               OpMemberName %render_state_t 3 "fog_density"
+               OpMemberName %render_state_t 4 "alpha_ref"
+               OpMemberName %render_state_t 5 "point_size"
+               OpMemberName %render_state_t 6 "point_size_min"
+               OpMemberName %render_state_t 7 "point_size_max"
+               OpMemberName %render_state_t 8 "point_scale_a"
+               OpMemberName %render_state_t 9 "point_scale_b"
+               OpMemberName %render_state_t 10 "point_scale_c"
+               OpMemberName %render_state_t 11 "s0_s1_idx"
+               OpMemberName %render_state_t 12 "s2_s3_idx"
+               OpMemberName %render_state_t 13 "s4_s5_idx"
+               OpMemberName %render_state_t 14 "s6_s7_idx"
+               OpMemberName %render_state_t 15 "s8_s9_idx"
+               OpMemberName %render_state_t 16 "s10_s11_idx"
+               OpMemberName %render_state_t 17 "s12_s13_idx"
+               OpMemberName %render_state_t 18 "s14_s15_idx"
+               OpName %D3D9SharedPS "D3D9SharedPS"
+               OpName %spec_state_t "spec_state_t"
+               OpMemberName %spec_state_t 0 "dword0"
+               OpMemberName %spec_state_t 1 "dword1"
+               OpMemberName %spec_state_t 2 "dword2"
+               OpMemberName %spec_state_t 3 "dword3"
+               OpMemberName %spec_state_t 4 "dword4"
+               OpMemberName %spec_state_t 5 "dword5"
+               OpMemberName %spec_state_t 6 "dword6"
+               OpMemberName %spec_state_t 7 "dword7"
+               OpMemberName %spec_state_t 8 "dword8"
+               OpMemberName %spec_state_t 9 "dword9"
+               OpMemberName %spec_state_t 10 "dword10"
+               OpMemberName %spec_state_t 11 "dword11"
+               OpMemberName %spec_state_t 12 "dword12"
+               OpMemberName %spec_state_t 13 "dword13"
+               OpMemberName %spec_state_t 14 "dword14"
+               OpName %spec_state "spec_state"
+               OpName %sampler_heap "sampler_heap"
+               OpName %t0_2d "t0_2d"
+               OpName %t0_2d_shadow "t0_2d_shadow"
+               OpName %r0 "r0"
+               OpName %oC0 "oC0"
+               OpName %in_Texcoord0 "in_Texcoord0"
+               OpName %main "main"
+               OpDecorate %_arr_v4int_uint_16 ArrayStride 16
+               OpDecorate %_arr_v4float_uint_224 ArrayStride 16
+               OpDecorate %cbuffer_t Block
+               OpMemberDecorate %cbuffer_t 0 Offset 0
+               OpMemberDecorate %cbuffer_t 1 Offset 256
+               OpDecorate %c DescriptorSet 2
+               OpDecorate %c Binding 3
+               OpDecorate %render_state_t Block
+               OpMemberDecorate %render_state_t 0 Offset 0
+               OpMemberDecorate %render_state_t 1 Offset 12
+               OpMemberDecorate %render_state_t 2 Offset 16
+               OpMemberDecorate %render_state_t 3 Offset 20
+               OpMemberDecorate %render_state_t 4 Offset 24
+               OpMemberDecorate %render_state_t 5 Offset 28
+               OpMemberDecorate %render_state_t 6 Offset 32
+               OpMemberDecorate %render_state_t 7 Offset 36
+               OpMemberDecorate %render_state_t 8 Offset 40
+               OpMemberDecorate %render_state_t 9 Offset 44
+               OpMemberDecorate %render_state_t 10 Offset 48
+               OpMemberDecorate %render_state_t 11 Offset 64
+               OpMemberDecorate %render_state_t 12 Offset 68
+               OpMemberDecorate %render_state_t 13 Offset 72
+               OpMemberDecorate %render_state_t 14 Offset 76
+               OpMemberDecorate %render_state_t 15 Offset 80
+               OpMemberDecorate %render_state_t 16 Offset 84
+               OpMemberDecorate %render_state_t 17 Offset 88
+               OpMemberDecorate %render_state_t 18 Offset 92
+               OpDecorate %_struct_25 Block
+               OpMemberDecorate %_struct_25 0 Offset 0
+               OpMemberDecorate %_struct_25 1 Offset 16
+               OpMemberDecorate %_struct_25 2 Offset 24
+               OpMemberDecorate %_struct_25 3 Offset 32
+               OpMemberDecorate %_struct_25 4 Offset 36
+               OpMemberDecorate %_struct_25 5 Offset 48
+               OpMemberDecorate %_struct_25 6 Offset 64
+               OpMemberDecorate %_struct_25 7 Offset 72
+               OpMemberDecorate %_struct_25 8 Offset 80
+               OpMemberDecorate %_struct_25 9 Offset 84
+               OpMemberDecorate %_struct_25 10 Offset 96
+               OpMemberDecorate %_struct_25 11 Offset 112
+               OpMemberDecorate %_struct_25 12 Offset 120
+               OpMemberDecorate %_struct_25 13 Offset 128
+               OpMemberDecorate %_struct_25 14 Offset 132
+               OpMemberDecorate %_struct_25 15 Offset 144
+               OpMemberDecorate %_struct_25 16 Offset 160
+               OpMemberDecorate %_struct_25 17 Offset 168
+               OpMemberDecorate %_struct_25 18 Offset 176
+               OpMemberDecorate %_struct_25 19 Offset 180
+               OpMemberDecorate %_struct_25 20 Offset 192
+               OpMemberDecorate %_struct_25 21 Offset 208
+               OpMemberDecorate %_struct_25 22 Offset 216
+               OpMemberDecorate %_struct_25 23 Offset 224
+               OpMemberDecorate %_struct_25 24 Offset 228
+               OpMemberDecorate %_struct_25 25 Offset 240
+               OpMemberDecorate %_struct_25 26 Offset 256
+               OpMemberDecorate %_struct_25 27 Offset 264
+               OpMemberDecorate %_struct_25 28 Offset 272
+               OpMemberDecorate %_struct_25 29 Offset 276
+               OpMemberDecorate %_struct_25 30 Offset 288
+               OpMemberDecorate %_struct_25 31 Offset 304
+               OpMemberDecorate %_struct_25 32 Offset 312
+               OpMemberDecorate %_struct_25 33 Offset 320
+               OpMemberDecorate %_struct_25 34 Offset 324
+               OpMemberDecorate %_struct_25 35 Offset 336
+               OpMemberDecorate %_struct_25 36 Offset 352
+               OpMemberDecorate %_struct_25 37 Offset 360
+               OpMemberDecorate %_struct_25 38 Offset 368
+               OpMemberDecorate %_struct_25 39 Offset 372
+               OpDecorate %D3D9SharedPS DescriptorSet 2
+               OpDecorate %D3D9SharedPS Binding 4
+               OpDecorate %spec_state_t Block
+               OpMemberDecorate %spec_state_t 0 Offset 0
+               OpMemberDecorate %spec_state_t 1 Offset 4
+               OpMemberDecorate %spec_state_t 2 Offset 8
+               OpMemberDecorate %spec_state_t 3 Offset 12
+               OpMemberDecorate %spec_state_t 4 Offset 16
+               OpMemberDecorate %spec_state_t 5 Offset 20
+               OpMemberDecorate %spec_state_t 6 Offset 24
+               OpMemberDecorate %spec_state_t 7 Offset 28
+               OpMemberDecorate %spec_state_t 8 Offset 32
+               OpMemberDecorate %spec_state_t 9 Offset 36
+               OpMemberDecorate %spec_state_t 10 Offset 40
+               OpMemberDecorate %spec_state_t 11 Offset 44
+               OpMemberDecorate %spec_state_t 12 Offset 48
+               OpMemberDecorate %spec_state_t 13 Offset 52
+               OpMemberDecorate %spec_state_t 14 Offset 56
+               OpDecorate %spec_state DescriptorSet 2
+               OpDecorate %spec_state Binding 5
+               OpDecorate %sampler_heap Binding 0
+               OpDecorate %sampler_heap DescriptorSet 0
+               OpDecorate %t0_2d DescriptorSet 1
+               OpDecorate %t0_2d Binding 0
+               OpDecorate %t0_2d_shadow DescriptorSet 1
+               OpDecorate %t0_2d_shadow Binding 0
+               OpDecorate %54 SpecId 12
+               OpDecorate %61 SpecId 2
+               OpDecorate %73 SpecId 1
+               OpDecorate %81 SpecId 4
+               OpDecorate %122 SpecId 5
+               OpDecorate %oC0 Location 0
+               OpDecorate %oC0 Index 0
+               OpDecorate %gl_PointCoord BuiltIn PointCoord
+               OpDecorate %in_Texcoord0 Location 2
+       %uint = OpTypeInt 32 0
+    %uint_16 = OpConstant %uint 16
+        %int = OpTypeInt 32 1
+      %v4int = OpTypeVector %int 4
+%_arr_v4int_uint_16 = OpTypeArray %v4int %uint_16
+   %uint_224 = OpConstant %uint 224
+      %float = OpTypeFloat 32
+    %v4float = OpTypeVector %float 4
+%_arr_v4float_uint_224 = OpTypeArray %v4float %uint_224
+  %cbuffer_t = OpTypeStruct %_arr_v4int_uint_16 %_arr_v4float_uint_224
+%_ptr_Uniform_cbuffer_t = OpTypePointer Uniform %cbuffer_t
+%_arr_v4float_uint_16 = OpTypeArray %v4float %uint_16
+%_ptr_Private__arr_v4float_uint_16 = OpTypePointer Private %_arr_v4float_uint_16
+    %v3float = OpTypeVector %float 3
+%render_state_t = OpTypeStruct %v3float %float %float %float %uint %float %float %float %float %float %float %uint %uint %uint %uint %uint %uint %uint %uint
+%_ptr_PushConstant_render_state_t = OpTypePointer PushConstant %render_state_t
+    %v2float = OpTypeVector %float 2
+ %_struct_25 = OpTypeStruct %v4float %v2float %v2float %float %float %v4float %v2float %v2float %float %float %v4float %v2float %v2float %float %float %v4float %v2float %v2float %float %float %v4float %v2float %v2float %float %float %v4float %v2float %v2float %float %float %v4float %v2float %v2float %float %float %v4float %v2float %v2float %float %float
+%_ptr_Uniform__struct_25 = OpTypePointer Uniform %_struct_25
+%spec_state_t = OpTypeStruct %uint %uint %uint %uint %uint %uint %uint %uint %uint %uint %uint %uint %uint %uint %uint
+%_ptr_Uniform_spec_state_t = OpTypePointer Uniform %spec_state_t
+       %void = OpTypeVoid
+         %32 = OpTypeFunction %void
+         %34 = OpTypeSampler
+%_runtimearr_34 = OpTypeRuntimeArray %34
+%_ptr_UniformConstant__runtimearr_34 = OpTypePointer UniformConstant %_runtimearr_34
+         %38 = OpTypeImage %float 2D 0 0 0 1 Unknown
+%_ptr_UniformConstant_38 = OpTypePointer UniformConstant %38
+         %41 = OpTypeSampledImage %38
+         %42 = OpTypeImage %float 2D 1 0 0 1 Unknown
+%_ptr_UniformConstant_42 = OpTypePointer UniformConstant %42
+         %45 = OpTypeSampledImage %42
+    %float_0 = OpConstant %float 0
+         %47 = OpConstantComposite %v4float %float_0 %float_0 %float_0 %float_0
+%_ptr_Private_v4float = OpTypePointer Private %v4float
+      %int_0 = OpConstant %int 0
+       %bool = OpTypeBool
+         %54 = OpSpecConstant %uint 0
+     %uint_0 = OpConstant %uint 0
+%_ptr_Uniform_uint = OpTypePointer Uniform %uint
+     %uint_2 = OpConstant %uint 2
+         %61 = OpSpecConstant %uint 0
+      %int_1 = OpConstant %int 1
+     %uint_1 = OpConstant %uint 1
+         %73 = OpSpecConstant %uint 0
+     %uint_4 = OpConstant %uint 4
+         %81 = OpSpecConstant %uint 0
+     %v4bool = OpTypeVector %bool 4
+%_ptr_PushConstant_uint = OpTypePointer PushConstant %uint
+    %uint_11 = OpConstant %uint 11
+%_ptr_UniformConstant_34 = OpTypePointer UniformConstant %34
+      %v2int = OpTypeVector %int 2
+      %int_2 = OpConstant %int 2
+        %102 = OpConstantComposite %v2int %int_2 %int_2
+%float_0_99609375 = OpConstant %float 0.99609375
+        %106 = OpConstantComposite %v2float %float_0_99609375 %float_0_99609375
+    %float_1 = OpConstant %float 1
+        %115 = OpConstantComposite %v4float %float_0 %float_0 %float_0 %float_1
+     %uint_5 = OpConstant %uint 5
+        %122 = OpSpecConstant %uint 0
+%_ptr_Output_v4float = OpTypePointer Output %v4float
+        %148 = OpConstantComposite %v3float %float_1 %float_1 %float_1
+        %149 = OpConstantComposite %v3float %float_0 %float_0 %float_0
+%_ptr_Input_v2float = OpTypePointer Input %v2float
+     %int_24 = OpConstant %int 24
+%_ptr_Input_v4float = OpTypePointer Input %v4float
+      %int_3 = OpConstant %int 3
+     %int_21 = OpConstant %int 21
+      %int_4 = OpConstant %int 4
+     %int_27 = OpConstant %int 27
+     %uint_7 = OpConstant %uint 7
+     %uint_8 = OpConstant %uint 8
+   %uint_256 = OpConstant %uint 256
+  %float_255 = OpConstant %float 255
+      %false = OpConstantFalse %bool
+       %true = OpConstantTrue %bool
+          %c = OpVariable %_ptr_Uniform_cbuffer_t Uniform
+          %v = OpVariable %_ptr_Private__arr_v4float_uint_16 Private
+%render_state = OpVariable %_ptr_PushConstant_render_state_t PushConstant
+%D3D9SharedPS = OpVariable %_ptr_Uniform__struct_25 Uniform
+ %spec_state = OpVariable %_ptr_Uniform_spec_state_t Uniform
+%sampler_heap = OpVariable %_ptr_UniformConstant__runtimearr_34 UniformConstant
+      %t0_2d = OpVariable %_ptr_UniformConstant_38 UniformConstant
+%t0_2d_shadow = OpVariable %_ptr_UniformConstant_42 UniformConstant
+         %r0 = OpVariable %_ptr_Private_v4float Private %47
+        %oC0 = OpVariable %_ptr_Output_v4float Output %47
+%gl_PointCoord = OpVariable %_ptr_Input_v2float Input
+%in_Texcoord0 = OpVariable %_ptr_Input_v4float Input
+    %ps_main = OpFunction %void None %32
+         %33 = OpLabel
+         %51 = OpAccessChain %_ptr_Private_v4float %v %int_0
+         %52 = OpLoad %v4float %51
+         %56 = OpINotEqual %bool %54 %uint_0
+         %59 = OpAccessChain %_ptr_Uniform_uint %spec_state %uint_2
+         %60 = OpLoad %uint %59
+         %62 = OpSelect %uint %56 %61 %60
+         %64 = OpBitFieldUExtract %uint %62 %int_0 %int_1
+         %65 = OpINotEqual %bool %64 %uint_0
+         %69 = OpINotEqual %bool %54 %uint_0
+         %71 = OpAccessChain %_ptr_Uniform_uint %spec_state %uint_1
+         %72 = OpLoad %uint %71
+         %74 = OpSelect %uint %69 %73 %72
+         %75 = OpBitFieldUExtract %uint %74 %int_0 %int_1
+         %76 = OpINotEqual %bool %75 %uint_0
+               OpSelectionMerge %68 None
+               OpBranchConditional %76 %67 %66
+         %66 = OpLabel
+         %77 = OpINotEqual %bool %54 %uint_0
+         %79 = OpAccessChain %_ptr_Uniform_uint %spec_state %uint_4
+         %80 = OpLoad %uint %79
+         %82 = OpSelect %uint %77 %81 %80
+         %83 = OpBitFieldUExtract %uint %82 %int_0 %int_1
+         %84 = OpINotEqual %bool %83 %uint_0
+         %86 = OpCompositeConstruct %v4bool %84 %84 %84 %84
+         %87 = OpLoad %38 %t0_2d
+         %90 = OpAccessChain %_ptr_PushConstant_uint %render_state %uint_11
+         %91 = OpLoad %uint %90
+         %92 = OpBitFieldUExtract %uint %91 %uint_0 %uint_16
+         %94 = OpAccessChain %_ptr_UniformConstant_34 %sampler_heap %92
+         %95 = OpLoad %34 %94
+         %96 = OpSampledImage %41 %87 %95
+         %97 = OpImageSampleImplicitLod %v4float %96 %52
+         %98 = OpImage %38 %96
+        %100 = OpImageQuerySizeLod %v2int %98 %int_0
+        %103 = OpIMul %v2int %100 %102
+        %104 = OpConvertSToF %v2float %103
+        %107 = OpFDiv %v2float %106 %104
+        %108 = OpVectorShuffle %v2float %52 %52 0 1
+        %109 = OpFAdd %v2float %108 %107
+        %110 = OpImageGather %v4float %96 %109 %int_0
+        %111 = OpVectorShuffle %v4float %110 %110 2 0 1 3
+        %112 = OpSelect %v4float %86 %111 %97
+        %113 = OpCompositeConstruct %v4bool %65 %65 %65 %65
+        %116 = OpSelect %v4float %113 %115 %112
+               OpStore %r0 %116
+               OpBranch %68
+         %67 = OpLabel
+        %117 = OpCompositeExtract %float %52 2
+        %118 = OpINotEqual %bool %54 %uint_0
+        %120 = OpAccessChain %_ptr_Uniform_uint %spec_state %uint_5
+        %121 = OpLoad %uint %120
+        %123 = OpSelect %uint %118 %122 %121
+        %124 = OpBitFieldUExtract %uint %123 %int_0 %int_1
+        %125 = OpINotEqual %bool %124 %uint_0
+        %126 = OpExtInst %float %1 FClamp %117 %float_0 %float_1
+        %127 = OpSelect %float %125 %126 %117
+        %128 = OpINotEqual %bool %54 %uint_0
+        %129 = OpAccessChain %_ptr_Uniform_uint %spec_state %uint_4
+        %130 = OpLoad %uint %129
+        %131 = OpSelect %uint %128 %81 %130
+        %132 = OpBitFieldUExtract %uint %131 %int_0 %int_1
+        %133 = OpINotEqual %bool %132 %uint_0
+        %134 = OpCompositeConstruct %v4bool %133 %133 %133 %133
+        %135 = OpLoad %42 %t0_2d_shadow
+        %136 = OpAccessChain %_ptr_PushConstant_uint %render_state %uint_11
+        %137 = OpLoad %uint %136
+        %138 = OpBitFieldUExtract %uint %137 %uint_0 %uint_16
+        %139 = OpAccessChain %_ptr_UniformConstant_34 %sampler_heap %138
+        %140 = OpLoad %34 %139
+        %141 = OpSampledImage %45 %135 %140
+        %142 = OpImageSampleDrefImplicitLod %float %141 %52 %127
+        %143 = OpCompositeConstruct %v4float %142 %142 %142 %142
+               OpStore %r0 %143
+               OpBranch %68
+         %68 = OpLabel
+        %146 = OpLoad %v4float %r0
+        %147 = OpVectorShuffle %v3float %146 %146 0 1 2
+        %150 = OpExtInst %v3float %1 NClamp %147 %149 %148
+        %151 = OpLoad %v4float %oC0
+        %152 = OpVectorShuffle %v4float %151 %150 4 5 6 3
+               OpStore %oC0 %152
+        %153 = OpLoad %v4float %r0
+        %154 = OpCompositeExtract %float %153 3
+        %155 = OpLoad %v4float %oC0
+        %156 = OpCompositeInsert %v4float %154 %155 3
+               OpStore %oC0 %156
+               OpReturn
+               OpFunctionEnd
+       %main = OpFunction %void None %32
+        %157 = OpLabel
+        %160 = OpLoad %v2float %gl_PointCoord
+        %161 = OpCompositeExtract %float %160 0
+        %162 = OpCompositeExtract %float %160 1
+        %163 = OpCompositeConstruct %v4float %161 %162 %float_0 %float_0
+        %164 = OpINotEqual %bool %54 %uint_0
+        %165 = OpAccessChain %_ptr_Uniform_uint %spec_state %uint_1
+        %166 = OpLoad %uint %165
+        %167 = OpSelect %uint %164 %73 %166
+        %169 = OpBitFieldUExtract %uint %167 %int_24 %int_2
+        %170 = OpBitFieldUExtract %uint %169 %int_1 %int_1
+        %171 = OpIEqual %bool %170 %uint_1
+        %172 = OpCompositeConstruct %v4bool %171 %171 %171 %171
+        %175 = OpAccessChain %_ptr_Private_v4float %v %uint_0
+        %176 = OpLoad %v4float %in_Texcoord0
+        %177 = OpVectorShuffle %v4float %47 %176 4 5 6 7
+        %178 = OpSelect %v4float %172 %163 %177
+               OpStore %175 %178
+        %179 = OpFunctionCall %void %ps_main
+        %180 = OpINotEqual %bool %54 %uint_0
+        %181 = OpAccessChain %_ptr_Uniform_uint %spec_state %uint_1
+        %182 = OpLoad %uint %181
+        %183 = OpSelect %uint %180 %73 %182
+        %186 = OpBitFieldUExtract %uint %183 %int_21 %int_3
+        %187 = OpINotEqual %bool %54 %uint_0
+        %188 = OpAccessChain %_ptr_Uniform_uint %spec_state %uint_2
+        %189 = OpLoad %uint %188
+        %190 = OpSelect %uint %187 %61 %189
+        %193 = OpBitFieldUExtract %uint %190 %int_27 %int_4
+        %194 = OpAccessChain %_ptr_PushConstant_uint %render_state %uint_4
+        %195 = OpLoad %uint %194
+        %196 = OpLoad %v4float %oC0
+        %197 = OpCompositeExtract %float %196 3
+        %212 = OpINotEqual %bool %186 %uint_7
+               OpSelectionMerge %210 None
+               OpBranchConditional %212 %206 %210
+        %206 = OpLabel
+        %217 = OpULessThanEqual %bool %193 %uint_8
+               OpSelectionMerge %215 None
+               OpBranchConditional %217 %213 %214
+        %213 = OpLabel
+        %218 = OpISub %uint %uint_8 %193
+        %219 = OpShiftRightLogical %uint %195 %218
+        %220 = OpShiftLeftLogical %uint %195 %193
+        %221 = OpBitwiseOr %uint %220 %219
+        %222 = OpConvertUToF %float %221
+        %224 = OpShiftLeftLogical %uint %uint_256 %193
+        %225 = OpISub %uint %224 %uint_1
+        %226 = OpConvertUToF %float %225
+        %227 = OpFMul %float %197 %226
+        %228 = OpExtInst %float %1 RoundEven %227
+               OpBranch %215
+        %214 = OpLabel
+        %230 = OpConvertUToF %float %195
+        %231 = OpFDiv %float %230 %float_255
+               OpBranch %215
+        %215 = OpLabel
+        %232 = OpPhi %float %222 %213 %231 %214
+        %233 = OpPhi %float %228 %213 %197 %214
+               OpSelectionMerge %207 None
+               OpSwitch %186 %205 0 %198 1 %199 2 %200 3 %201 4 %202 5 %203 6 %204 7 %205
+        %198 = OpLabel
+               OpBranch %207
+        %199 = OpLabel
+        %235 = OpFOrdLessThan %bool %233 %232
+               OpBranch %207
+        %200 = OpLabel
+        %236 = OpFOrdEqual %bool %233 %232
+               OpBranch %207
+        %201 = OpLabel
+        %237 = OpFOrdLessThanEqual %bool %233 %232
+               OpBranch %207
+        %202 = OpLabel
+        %238 = OpFOrdGreaterThan %bool %233 %232
+               OpBranch %207
+        %203 = OpLabel
+        %239 = OpFUnordNotEqual %bool %233 %232
+               OpBranch %207
+        %204 = OpLabel
+        %240 = OpFOrdGreaterThanEqual %bool %233 %232
+               OpBranch %207
+        %205 = OpLabel
+               OpBranch %207
+        %207 = OpLabel
+        %242 = OpPhi %bool %false %198 %235 %199 %236 %200 %237 %201 %238 %202 %239 %203 %240 %204 %true %205
+        %243 = OpLogicalNot %bool %242
+               OpSelectionMerge %209 None
+               OpBranchConditional %243 %208 %209
+        %208 = OpLabel
+               OpDemoteToHelperInvocation
+               OpBranch %209
+        %209 = OpLabel
+               OpBranch %210
+        %210 = OpLabel
+               OpReturn
+               OpFunctionEnd

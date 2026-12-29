@@ -9,6 +9,7 @@
 
 #include "dxp/sm5/Recipe_impl.hpp"
 #include "dxp/sm6/Recipe_impl.hpp"
+#include "dxp/spirv/Recipe_impl.hpp"
 
 namespace {
 
@@ -30,6 +31,11 @@ constexpr SchemaDoc kSchemas[] = {
      "JSON Schema for dxp::sm6 YAML recipes: add_resource, declare_function, apply_rule, check_shader_version, "
      "check_opcode_count, and check_resource_count steps.",
      "docs/sm6_recipe_schema.json"},
+    {"https://github.com/DirectXShaderPatcher/docs/spirv_recipe_schema.json",
+     "SPIR-V YAML Recipe Schema",
+     "JSON Schema for dxp::spirv YAML recipes: add_resource, declare_function, apply_rule, check_shader_version, "
+     "check_opcode_count, and check_resource_count steps.",
+     "docs/spirv_recipe_schema.json"},
 };
 
 bool IsNullType(const glz::json_t& node) {
@@ -182,13 +188,29 @@ int main(int argc, char** argv) {
     emit(kSchemas[1], std::move(parsed));
   }
 
+  // SPIR-V
+  {
+    auto schema = glz::write_json_schema<dxp::spirv::RecipeData>();
+    if (!schema) {
+      std::cerr << "gen_schema: SPIR-V schema generation failed: " << schema.error() << "\n";
+      return 1;
+    }
+    glz::json_t parsed;
+    auto ec = glz::read_json(parsed, *schema);
+    if (ec) {
+      std::cerr << "gen_schema: SPIR-V schema re-parse failed\n";
+      return 1;
+    }
+    emit(kSchemas[2], std::move(parsed));
+  }
+
   if (check_only && !all_match) {
     return 1;
   }
   if (check_only) {
     std::cout << "gen_schema: schemas are up to date.\n";
   } else {
-    std::cout << "gen_schema: wrote docs/sm5_recipe_schema.json, docs/sm6_recipe_schema.json\n";
+    std::cout << "gen_schema: wrote docs/sm5_recipe_schema.json, docs/sm6_recipe_schema.json, docs/spirv_recipe_schema.json\n";
   }
   return 0;
 }

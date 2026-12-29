@@ -1,0 +1,99 @@
+; SPIR-V
+; Version: 1.3
+; Generator: Khronos Glslang Reference Front End; 11
+; Bound: 61
+; Schema: 0
+               OpCapability Shader
+          %1 = OpExtInstImport "GLSL.std.450"
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint Fragment %main "main" %result %color %other
+               OpExecutionMode %main OriginUpperLeft
+               OpSource GLSL 450
+               OpName %main "main"
+               OpName %Saturate_f1_ "Saturate(f1;"
+               OpName %x "x"
+               OpName %result "result"
+               OpName %color "color"
+               OpName %param "param"
+               OpName %param_0 "param"
+               OpName %param_1 "param"
+               OpName %param_2 "param"
+               OpName %other "other"
+               OpName %param_3 "param"
+               OpName %albedo "albedo"
+               OpName %light_buffer "light_buffer"
+               OpDecorate %result Location 0
+               OpDecorate %color Location 0
+               OpDecorate %other Location 1
+               OpDecorate %albedo Binding 0
+               OpDecorate %albedo DescriptorSet 0
+               OpDecorate %light_buffer Binding 14
+               OpDecorate %light_buffer DescriptorSet 0
+       %void = OpTypeVoid
+          %3 = OpTypeFunction %void
+      %float = OpTypeFloat 32
+%_ptr_Function_float = OpTypePointer Function %float
+          %8 = OpTypeFunction %float %_ptr_Function_float
+    %float_0 = OpConstant %float 0
+    %float_1 = OpConstant %float 1
+    %v4float = OpTypeVector %float 4
+%_ptr_Output_v4float = OpTypePointer Output %v4float
+     %result = OpVariable %_ptr_Output_v4float Output
+%_ptr_Input_v4float = OpTypePointer Input %v4float
+      %color = OpVariable %_ptr_Input_v4float Input
+       %uint = OpTypeInt 32 0
+     %uint_0 = OpConstant %uint 0
+%_ptr_Input_float = OpTypePointer Input %float
+  %float_1_5 = OpConstant %float 1.5
+     %uint_1 = OpConstant %uint 1
+     %uint_2 = OpConstant %uint 2
+     %uint_3 = OpConstant %uint 3
+      %other = OpVariable %_ptr_Output_v4float Output
+         %56 = OpTypeImage %float 2D 0 0 0 1 Unknown
+         %57 = OpTypeSampledImage %56
+%_ptr_UniformConstant_57 = OpTypePointer UniformConstant %57
+     %albedo = OpVariable %_ptr_UniformConstant_57 UniformConstant
+%light_buffer = OpVariable %_ptr_UniformConstant_57 UniformConstant
+       %main = OpFunction %void None %3
+          %5 = OpLabel
+      %param = OpVariable %_ptr_Function_float Function
+    %param_0 = OpVariable %_ptr_Function_float Function
+    %param_1 = OpVariable %_ptr_Function_float Function
+    %param_2 = OpVariable %_ptr_Function_float Function
+    %param_3 = OpVariable %_ptr_Function_float Function
+         %26 = OpAccessChain %_ptr_Input_float %color %uint_0
+         %27 = OpLoad %float %26
+         %29 = OpFMul %float %27 %float_1_5
+               OpStore %param %29
+         %31 = OpFunctionCall %float %Saturate_f1_ %param
+         %33 = OpAccessChain %_ptr_Input_float %color %uint_1
+         %34 = OpLoad %float %33
+         %35 = OpFMul %float %34 %float_1_5
+               OpStore %param_0 %35
+         %37 = OpFunctionCall %float %Saturate_f1_ %param_0
+         %39 = OpAccessChain %_ptr_Input_float %color %uint_2
+         %40 = OpLoad %float %39
+         %41 = OpFMul %float %40 %float_1_5
+               OpStore %param_1 %41
+         %43 = OpFunctionCall %float %Saturate_f1_ %param_1
+         %46 = OpAccessChain %_ptr_Input_float %color %uint_3
+         %47 = OpLoad %float %46
+               OpStore %param_2 %47
+         %48 = OpFunctionCall %float %Saturate_f1_ %param_2
+         %49 = OpCompositeConstruct %v4float %31 %37 %43 %48
+               OpStore %result %49
+         %52 = OpAccessChain %_ptr_Input_float %color %uint_0
+         %53 = OpLoad %float %52
+               OpStore %param_3 %53
+         %54 = OpFunctionCall %float %Saturate_f1_ %param_3
+         %55 = OpCompositeConstruct %v4float %54 %54 %54 %54
+               OpStore %other %55
+               OpReturn
+               OpFunctionEnd
+%Saturate_f1_ = OpFunction %float None %8
+          %x = OpFunctionParameter %_ptr_Function_float
+         %11 = OpLabel
+         %12 = OpLoad %float %x
+         %15 = OpExtInst %float %1 FClamp %12 %float_0 %float_1
+               OpReturnValue %15
+               OpFunctionEnd

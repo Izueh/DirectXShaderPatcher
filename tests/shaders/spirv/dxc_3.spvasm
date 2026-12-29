@@ -1,0 +1,106 @@
+; SPIR-V
+; Version: 1.0
+; Generator: Google spiregg; 0
+; Bound: 66
+; Schema: 0
+               OpCapability Shader
+          %1 = OpExtInstImport "GLSL.std.450"
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint Fragment %main "main" %in_var_TEXCOORD0 %out_var_SV_Target
+               OpExecutionMode %main OriginUpperLeft
+               OpSource HLSL 600
+               OpName %type_2d_image "type.2d.image"
+               OpName %t "t"
+               OpName %type_sampler "type.sampler"
+               OpName %s "s"
+               OpName %type_C "type.C"
+               OpMemberName %type_C 0 "a"
+               OpMemberName %type_C 1 "b"
+               OpMemberName %type_C 2 "f"
+               OpName %C "C"
+               OpName %in_var_TEXCOORD0 "in.var.TEXCOORD0"
+               OpName %out_var_SV_Target "out.var.SV_Target"
+               OpName %main "main"
+               OpName %type_sampled_image "type.sampled.image"
+               OpDecorate %in_var_TEXCOORD0 Location 0
+               OpDecorate %out_var_SV_Target Location 0
+               OpDecorate %t DescriptorSet 0
+               OpDecorate %t Binding 0
+               OpDecorate %s DescriptorSet 0
+               OpDecorate %s Binding 0
+               OpDecorate %C DescriptorSet 0
+               OpDecorate %C Binding 0
+               OpMemberDecorate %type_C 0 Offset 0
+               OpMemberDecorate %type_C 1 Offset 16
+               OpMemberDecorate %type_C 2 Offset 32
+               OpDecorate %type_C Block
+        %int = OpTypeInt 32 1
+      %int_0 = OpConstant %int 0
+      %float = OpTypeFloat 32
+    %float_0 = OpConstant %float 0
+      %int_1 = OpConstant %int 1
+    %float_2 = OpConstant %float 2
+    %v3float = OpTypeVector %float 3
+         %19 = OpConstantComposite %v3float %float_0 %float_0 %float_0
+    %float_1 = OpConstant %float 1
+         %21 = OpConstantComposite %v3float %float_1 %float_1 %float_1
+%type_2d_image = OpTypeImage %float 2D 2 0 0 1 Unknown
+%_ptr_UniformConstant_type_2d_image = OpTypePointer UniformConstant %type_2d_image
+%type_sampler = OpTypeSampler
+%_ptr_UniformConstant_type_sampler = OpTypePointer UniformConstant %type_sampler
+    %v4float = OpTypeVector %float 4
+       %uint = OpTypeInt 32 0
+     %v4uint = OpTypeVector %uint 4
+     %type_C = OpTypeStruct %v4float %v4float %v4uint
+%_ptr_Uniform_type_C = OpTypePointer Uniform %type_C
+    %v2float = OpTypeVector %float 2
+%_ptr_Input_v2float = OpTypePointer Input %v2float
+%_ptr_Output_v4float = OpTypePointer Output %v4float
+       %void = OpTypeVoid
+         %32 = OpTypeFunction %void
+%type_sampled_image = OpTypeSampledImage %type_2d_image
+%_ptr_Uniform_v4float = OpTypePointer Uniform %v4float
+%_ptr_Uniform_float = OpTypePointer Uniform %float
+       %bool = OpTypeBool
+          %t = OpVariable %_ptr_UniformConstant_type_2d_image UniformConstant
+          %s = OpVariable %_ptr_UniformConstant_type_sampler UniformConstant
+          %C = OpVariable %_ptr_Uniform_type_C Uniform
+%in_var_TEXCOORD0 = OpVariable %_ptr_Input_v2float Input
+%out_var_SV_Target = OpVariable %_ptr_Output_v4float Output
+       %main = OpFunction %void None %32
+         %36 = OpLabel
+         %37 = OpLoad %v2float %in_var_TEXCOORD0
+         %38 = OpLoad %type_2d_image %t
+         %39 = OpLoad %type_sampler %s
+         %40 = OpSampledImage %type_sampled_image %38 %39
+         %41 = OpImageSampleImplicitLod %v4float %40 %37 None
+         %42 = OpAccessChain %_ptr_Uniform_float %C %int_0 %int_0
+         %43 = OpLoad %float %42
+         %44 = OpFOrdGreaterThan %bool %43 %float_0
+               OpSelectionMerge %45 DontFlatten
+               OpBranchConditional %44 %46 %45
+         %46 = OpLabel
+         %47 = OpVectorShuffle %v3float %41 %41 0 1 2
+         %48 = OpAccessChain %_ptr_Uniform_v4float %C %int_1
+         %49 = OpLoad %v4float %48
+         %50 = OpVectorShuffle %v3float %49 %49 0 1 2
+         %51 = OpFMul %v3float %47 %50
+         %52 = OpLoad %type_2d_image %t
+         %53 = OpLoad %type_sampler %s
+         %54 = OpVectorTimesScalar %v2float %37 %float_2
+         %55 = OpSampledImage %type_sampled_image %52 %53
+         %56 = OpImageSampleExplicitLod %v4float %55 %54 Lod %float_0
+         %57 = OpVectorShuffle %v3float %56 %56 0 1 2
+         %58 = OpFAdd %v3float %51 %57
+         %59 = OpExtInst %v3float %1 FClamp %58 %19 %21
+         %60 = OpVectorShuffle %v4float %41 %59 4 5 6 3
+               OpBranch %45
+         %45 = OpLabel
+         %61 = OpPhi %v4float %41 %36 %60 %46
+         %62 = OpCompositeExtract %float %61 0
+         %63 = OpCompositeExtract %float %61 1
+         %64 = OpCompositeExtract %float %61 2
+         %65 = OpCompositeConstruct %v4float %62 %63 %64 %float_1
+               OpStore %out_var_SV_Target %65
+               OpReturn
+               OpFunctionEnd

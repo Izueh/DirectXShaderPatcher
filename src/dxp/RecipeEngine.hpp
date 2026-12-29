@@ -144,6 +144,8 @@ std::expected<Recipe, std::string> ParseRecipeFromFile(const std::string& path) 
 struct ExecutionOutput {
   std::vector<uint8_t> output_bytes;
   PatchContainerReport container_report;
+  std::vector<std::string> added_capabilities;
+  std::vector<std::string> added_extensions;
 };
 
 /// @brief "0x" + uppercase hex of a 32-bit value.
@@ -383,6 +385,8 @@ std::expected<RecipeReport, std::string> ExecuteSteps(
   }
   result.output_bytes = std::move(output->output_bytes);
   result.output_container = std::move(output->container_report);
+  result.added_capabilities = std::move(output->added_capabilities);
+  result.added_extensions = std::move(output->added_extensions);
   result.modified = exec_context.program_modified;
 
   // End-of-execution summary (Info): what was tested and what was accomplished.

@@ -1,7 +1,8 @@
 # Resource declarations, cbuffer fields and `meta`
 
-Applies to SM5 and SM6 recipes. The schema pages
-([sm5](sm5_recipe_schema.md), [sm6](sm6_recipe_schema.md)) link here.
+Applies to SM5, SM6 and SPIR-V recipes. The schema pages
+([sm5](sm5_recipe_schema.md), [sm6](sm6_recipe_schema.md), [spirv](spirv_recipe_schema.md))
+link here. In SPIR-V, the space is the descriptor set and the register is the binding.
 
 DXP reports what a patched shader expects to be bound. Hosts (a ReShade add-on,
 ShaderInjector, a build tool) decide how to provide it. DXP never creates
@@ -13,17 +14,19 @@ resources and never interprets `meta`.
 |---|---|---|
 | `Recipe::GetDeclaredResources()` | right after parsing, no shader needed | every `add_resource` declaration: step, handle, class, type, explicit register/space (`space` is `0` when none is written, and unset when an `env` variable gives it), cbuffer layout, `meta`, and `conditional` (the step has a `condition` or `required: false`) |
 | `RecipeReport::new_bindings` | after `Execute` | what the run actually added, with the assigned register and space plus the same type info and `meta` |
+| `RecipeReport::added_capabilities`, `added_extensions` | after `Execute` | SPIR-V only: the capabilities and extensions the patched module declares and the input doesn't, see [SPIR-V recipes](spirv_recipe_schema.md#c) |
 
 Type info (`dxp::ResourceTypeInfo`) carries `dimension`, `element_type` and
-`vector_width` (SM6 textures and UAVs), `structure_stride` (structured buffers)
-and `cbuffer` (the field layout). Anything a shader model doesn't express is left
-unset; for example, SM5 textures have no element type.
+`vector_width` (SM6 and SPIR-V textures and UAVs), `structure_stride` (structured
+buffers), `format` (SPIR-V UAVs, e.g. `Rgba16f`) and `cbuffer` (the field layout).
+Anything a shader model doesn't express is left unset; for example, SM5 textures
+have no element type.
 
-`dxp sm5|sm6 inspect <recipe>` prints the same information.
+`dxp sm5|sm6|spirv inspect <recipe>` prints the same information.
 
 ## Cbuffer fields
 
-Both models accept a `fields` list on cbuffer declarations:
+All models accept a `fields` list on cbuffer declarations:
 
 ```yaml
 cbuffers:
@@ -49,12 +52,14 @@ and a field never straddles a row.
 - Explicit offsets must be multiples of 4, ascending, and must not straddle a row.
 - The size defaults to the packed size rounded up to 16 bytes.
 - An explicit SM6 `size`, or SM5 `elements` (16-byte rows), must be large enough
-  for the fields. With fields, SM5 derives `elements` when it's omitted.
+  for the fields. With fields, SM5 derives `elements` when it's omitted. SPIR-V takes
+  `size` like SM6, and `fields` are required.
 
 Shader bytecode has no field concept: SM5 reads `cb#[row].component` and SM6
 reads `CBufferLoadLegacy(row)` followed by `extractvalue(component)`. Fields are
 a recipe-side layout, used to resolve field references and to report the layout
-to hosts.
+to hosts. In SPIR-V they are also the members of the uniform buffer's block, at the
+same offsets.
 
 ### Reading a field by name
 
@@ -72,6 +77,9 @@ SM5: an operand's `handle` takes `field` instead of `element_index`:
 The row becomes the element index. When the operand has no `components:`, a
 scalar field is selected (`select`) and a vector field is swizzled with its last
 component repeated. Explicit `components:` are used as written.
+
+SPIR-V: an emit entry or operand with `cbuffer_field`, e.g.
+`{ cbuffer_field: { handle: grading, field: tint } }`. It reads the whole field.
 
 SM6: an emit entry with `cbuffer_field` and a `name`:
 
@@ -130,12 +138,12 @@ uavs:
 ### Recipe-level `meta`
 
 A recipe may carry a `meta:` key at its top level, next to `version`, `env` and
-`steps`, in both SM5 and SM6 recipes. It follows the same rules as declaration
+`steps`, in SM5, SM6 and SPIR-V recipes. It follows the same rules as declaration
 `meta`: any YAML subtree, optional, parsed into a `dxp::MetaValue` (object keys
 keep their YAML order, numbers are doubles) and never interpreted by DXP.
 Read it with `Recipe::GetMeta()` (`const std::optional<dxp::MetaValue>&`, empty
 when the recipe has no `meta:`), after `ParseFromFile` or `ParseFromText`. The
-value is kept when a recipe is copied or moved, and `dxp sm5|sm6 inspect` prints it.
+value is kept when a recipe is copied or moved, and `dxp sm5|sm6|spirv inspect` prints it.
 
 The keys below are defined by a host application, not by DXP, and are only an
 example of what a host might use to present a recipe to its users:

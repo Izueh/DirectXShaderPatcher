@@ -276,19 +276,41 @@ set(DXP_SM6_SOURCES
   "src/dxp/sm6/step/common/Match.cpp"
 )
 
+# SPIR-V sources (always included, no DXC/LLVM)
+set(DXP_SPIRV_SOURCES
+  "src/dxp/spirv/InstructionInfo.cpp"
+  "src/dxp/spirv/ShaderProgram.cpp"
+  "src/dxp/spirv/Recipe.cpp"
+  "src/dxp/spirv/step/AddResourceStep.cpp"
+  "src/dxp/spirv/step/ApplyRuleStep.cpp"
+  "src/dxp/spirv/step/CheckOpcodeCountStep.cpp"
+  "src/dxp/spirv/step/CheckResourceCountStep.cpp"
+  "src/dxp/spirv/step/CheckShaderVersionStep.cpp"
+  "src/dxp/spirv/step/DeclareFunctionStep.cpp"
+  "src/dxp/spirv/step/common/Rule_impl.cpp"
+  "src/dxp/spirv/step/common/Emit.cpp"
+  "src/dxp/spirv/step/common/Match.cpp"
+  "src/dxp/spirv/step/common/OutputFlow.cpp"
+)
+
 # Conditionally add SM6 based on architecture preset variable
 if(DXP_ARCH STREQUAL "x86")
-  message(STATUS "DXP: x86 build — SM5 only (no LLVM/DXIL dependency)")
+  message(STATUS "DXP: x86 build — SM5 + SPIR-V (no LLVM/DXIL dependency)")
 else()
   list(APPEND DXP_SOURCES ${DXP_SM6_SOURCES})
-  message(STATUS "DXP: x64 build — SM5 + SM6 enabled")
+  message(STATUS "DXP: x64 build — SM5 + SM6 + SPIR-V enabled")
 endif()
 
 add_library(dxpatcher STATIC
     "external/DirectXShaderCompiler/lib/DxilHash/DxilHash.cpp"
     ${DXP_SM5_SOURCES}
+    ${DXP_SPIRV_SOURCES}
     ${DXP_SOURCES}
 )
+
+# Header-only: the opcode and enum values of SPIR-V, from DXC's SPIRV-Headers submodule.
+set(DXP_SPIRV_HEADERS_DIR "${DXC_SOURCE_DIR}/external/SPIRV-Headers/include")
+target_include_directories(dxpatcher SYSTEM PRIVATE "${DXP_SPIRV_HEADERS_DIR}")
 
 target_include_directories(dxpatcher
     PUBLIC
@@ -447,7 +469,7 @@ if(DXP_BUILD_RESHADE_ADDON AND WIN32)
     target_link_libraries(dxp_reshade_addon PRIVATE dxpatcher)
 endif()
 
-# Schema generator — regenerates docs/sm*_recipe_schema.json from the glaze meta
+# Schema generator — regenerates docs/*_recipe_schema.json from the glaze meta
 # that defines the actual YAML surface. Run as `gen_schema --check` in CI to keep
 # the committed schemas in sync (see the schema_sync ctest).
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_schema.cpp" AND NOT DXP_ARCH STREQUAL "x86")
@@ -484,14 +506,25 @@ endif()
         @ONLY
     )
 
-    # Install public headers — SM5 always, SM6 x64 only (SM6 requires DXC/LLVM)
+    # Install public headers — SM5 and SPIR-V always, SM6 x64 only (SM6 requires DXC/LLVM)
+    install(
+        DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/include/dxp/spirv/"
+        DESTINATION "${DXP_SDK_ROOT}/${DXP_ARCH_SUBDIR}/include/dxp/spirv"
+        COMPONENT ${DXP_SDK_COMPONENT}
+    )
     install(
         DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/include/dxp/sm5/"
         DESTINATION "${DXP_SDK_ROOT}/${DXP_ARCH_SUBDIR}/include/dxp/sm5"
         COMPONENT ${DXP_SDK_COMPONENT}
     )
     if(DXP_ARCH STREQUAL "x86")
-        # x86: SM5 only, no DXC/LLVM
+        # x86: no SM6, no DXC/LLVM. The SPIR-V headers include this one for ResourceKind
+        # and ResourceClass.
+        install(
+            FILES "${CMAKE_CURRENT_SOURCE_DIR}/include/dxp/sm6/ResourceTypes.hpp"
+            DESTINATION "${DXP_SDK_ROOT}/${DXP_ARCH_SUBDIR}/include/dxp/sm6"
+            COMPONENT ${DXP_SDK_COMPONENT}
+        )
     else()
         install(
             DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/include/dxp/sm6/"

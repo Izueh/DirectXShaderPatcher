@@ -264,6 +264,22 @@ if(WIN32 AND NOT DXP_ARCH STREQUAL "x86")
     endif()
 endif()
 
+# The SPIR-V tests assemble their modules and validate the results with the
+# SPIRV-Tools that come with DXC.
+function(dxp_add_spirv_test NAME)
+    dxp_add_test(${NAME} "${NAME}.cpp" ${ARGN})
+    if(TARGET ${NAME})
+        target_include_directories(${NAME} SYSTEM PRIVATE "${DXC_SOURCE_DIR}/external/SPIRV-Tools/include" "${DXP_SPIRV_HEADERS_DIR}")
+        target_link_libraries(${NAME} PRIVATE SPIRV-Tools)
+    endif()
+endfunction()
+dxp_add_spirv_test(spirv_program_test "${DXP_SPIRV_HEADERS_DIR}/spirv/unified1")
+dxp_add_spirv_test(spirv_recipe_test "${CMAKE_CURRENT_SOURCE_DIR}/shaders/spirv")
+foreach(TOPIC places declarations arithmetic images buffers interface matching)
+    dxp_add_spirv_test("spirv_${TOPIC}_test" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/spirv")
+endforeach()
+dxp_add_spirv_test(spirv_docs_test "${CMAKE_SOURCE_DIR}/docs")
+
 # Benchmarks (conditional)
 if(DXP_BUILD_BENCHMARKS)
     add_executable(sm5_benchmarks

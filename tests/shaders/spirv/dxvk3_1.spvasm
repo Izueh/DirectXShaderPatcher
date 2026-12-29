@@ -1,0 +1,102 @@
+; SPIR-V
+; Version: 1.6
+; Generator: Khronos; 0
+; Bound: 61
+; Schema: 0
+               OpCapability Shader
+               OpCapability PhysicalStorageBufferAddresses
+               OpCapability VulkanMemoryModel
+               OpCapability SignedZeroInfNanPreserve
+               OpCapability RuntimeDescriptorArray
+               OpCapability Int16
+         %53 = OpExtInstImport "GLSL.std.450"
+               OpMemoryModel PhysicalStorageBuffer64 Vulkan
+               OpEntryPoint Fragment %main "main" %t0 %TEXCOORD %SV_Target %sampler_heap %push_data
+               OpExecutionMode %main OriginUpperLeft
+               OpExecutionMode %main SignedZeroInfNanPreserve 32
+          %2 = OpString "fs.4f051e05aaf6079854d73b4ecceba5b8"
+               OpSource Unknown 0 %2
+               OpName %t0 "t0"
+               OpName %TEXCOORD "TEXCOORD"
+               OpName %SV_Target "SV_Target"
+               OpName %sampler_heap "sampler_heap"
+               OpName %main "main"
+               OpMemberName %push_data_t 0 "s0"
+               OpMemberName %push_data_t 1 "sPad"
+               OpName %push_data_t "push_data_t"
+               OpName %push_data "push_data"
+               OpDecorate %t0 DescriptorSet 1
+               OpDecorate %t0 Binding 0
+               OpDecorate %TEXCOORD Location 1
+               OpDecorate %TEXCOORD Component 0
+               OpDecorate %SV_Target Location 0
+               OpDecorate %SV_Target Component 0
+               OpDecorate %sampler_heap DescriptorSet 0
+               OpDecorate %sampler_heap Binding 0
+               OpMemberDecorate %push_data_t 0 Offset 0
+               OpMemberDecorate %push_data_t 1 Offset 2
+               OpDecorate %push_data_t Block
+      %float = OpTypeFloat 32
+          %4 = OpTypeImage %float 2D 0 0 0 1 Unknown
+%_ptr_UniformConstant_4 = OpTypePointer UniformConstant %4
+         %t0 = OpVariable %_ptr_UniformConstant_4 UniformConstant
+    %v2float = OpTypeVector %float 2
+%_ptr_Input_v2float = OpTypePointer Input %v2float
+   %TEXCOORD = OpVariable %_ptr_Input_v2float Input
+    %v4float = OpTypeVector %float 4
+%_ptr_Output_v4float = OpTypePointer Output %v4float
+  %SV_Target = OpVariable %_ptr_Output_v4float Output
+       %uint = OpTypeInt 32 0
+     %uint_0 = OpConstant %uint 0
+     %uint_1 = OpConstant %uint 1
+     %uint_2 = OpConstant %uint 2
+     %uint_3 = OpConstant %uint 3
+    %float_0 = OpConstant %float 0
+    %float_1 = OpConstant %float 1
+         %20 = OpTypeSampler
+%_runtimearr_20 = OpTypeRuntimeArray %20
+%_ptr_UniformConstant__runtimearr_20 = OpTypePointer UniformConstant %_runtimearr_20
+%sampler_heap = OpVariable %_ptr_UniformConstant__runtimearr_20 UniformConstant
+       %void = OpTypeVoid
+         %25 = OpTypeFunction %void
+     %ushort = OpTypeInt 16 0
+%_ptr_PushConstant_ushort = OpTypePointer PushConstant %ushort
+%push_data_t = OpTypeStruct %ushort %ushort
+%_ptr_PushConstant_push_data_t = OpTypePointer PushConstant %push_data_t
+  %push_data = OpVariable %_ptr_PushConstant_push_data_t PushConstant
+%_ptr_UniformConstant_20 = OpTypePointer UniformConstant %20
+%_ptr_Input_float = OpTypePointer Input %float
+         %45 = OpTypeSampledImage %4
+%_ptr_Output_float = OpTypePointer Output %float
+       %main = OpFunction %void None %25
+         %26 = OpLabel
+         %27 = OpLoad %4 %t0
+         %30 = OpInBoundsAccessChain %_ptr_PushConstant_ushort %push_data %uint_0
+         %34 = OpLoad %ushort %30
+         %35 = OpUConvert %uint %34
+         %38 = OpAccessChain %_ptr_UniformConstant_20 %sampler_heap %35
+         %36 = OpLoad %20 %38
+         %40 = OpAccessChain %_ptr_Input_float %TEXCOORD %uint_0
+         %41 = OpLoad %float %40
+         %42 = OpAccessChain %_ptr_Input_float %TEXCOORD %uint_1
+         %43 = OpLoad %float %42
+         %44 = OpCompositeConstruct %v2float %41 %43
+         %46 = OpSampledImage %45 %27 %36
+         %47 = OpImageSampleImplicitLod %v4float %46 %44
+         %48 = OpCompositeExtract %float %47 0
+         %49 = OpCompositeExtract %float %47 1
+         %50 = OpCompositeExtract %float %47 2
+         %51 = OpCompositeExtract %float %47 3
+         %52 = OpExtInst %float %53 NClamp %48 %float_0 %float_1
+         %54 = OpExtInst %float %53 NClamp %49 %float_0 %float_1
+         %55 = OpExtInst %float %53 NClamp %50 %float_0 %float_1
+         %57 = OpAccessChain %_ptr_Output_float %SV_Target %uint_0
+               OpStore %57 %52
+         %58 = OpAccessChain %_ptr_Output_float %SV_Target %uint_1
+               OpStore %58 %54
+         %59 = OpAccessChain %_ptr_Output_float %SV_Target %uint_2
+               OpStore %59 %55
+         %60 = OpAccessChain %_ptr_Output_float %SV_Target %uint_3
+               OpStore %60 %51
+               OpReturn
+               OpFunctionEnd

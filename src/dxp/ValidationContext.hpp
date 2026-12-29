@@ -11,6 +11,7 @@ namespace dxp {
 struct ValidationContext {
   std::unordered_map<std::string, sm6::step::FunctionSignature> function_signatures;
   std::unordered_set<std::string> output_writing_functions;
+  std::unordered_set<std::string> void_functions;  ///< SPIR-V: functions declared without a `return`.
   std::unordered_set<std::string> names;
   std::unordered_set<std::string> handles;
   std::unordered_set<std::string> instruction_captures;

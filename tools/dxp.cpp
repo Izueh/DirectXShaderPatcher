@@ -16,6 +16,7 @@
 #include <dxp/Version.hpp>
 #include "dxp/sm5/Recipe.hpp"
 #include "dxp/sm6/Recipe.hpp"
+#include "dxp/spirv/Recipe.hpp"
 
 namespace {
 
@@ -27,6 +28,9 @@ void PrintUsage() {
             << "  dxp sm6 patch <recipe.recipe.yml> <input.cso> [output.cso] [--log-level <level>]\n"
             << "  dxp sm6 validate <recipe.recipe.yml>\n"
             << "  dxp sm6 inspect <recipe.recipe.yml>   Print meta, env variables and declared resources.\n"
+            << "  dxp spirv patch <recipe.recipe.yml> <input.spv> [output.spv] [--log-level <level>]\n"
+            << "  dxp spirv validate <recipe.recipe.yml>\n"
+            << "  dxp spirv inspect <recipe.recipe.yml>\n"
             << "  dxp --help         Show this help.\n"
             << "  dxp --version      Print the library version.\n"
             << "Recipe files are YAML documents.\n"
@@ -181,6 +185,7 @@ int RunInspectCommand(const char* backend, const char* recipe_path) {
       type += std::format(" {}x{}", ComponentTypeName(*declaration.type.element_type), declaration.type.vector_width.value_or(1));
     }
     if (declaration.type.structure_stride) type += std::format(" stride {}", *declaration.type.structure_stride);
+    if (declaration.type.format) type += std::format(" format {}", *declaration.type.format);
     std::cout << "  " << class_name << " '" << declaration.handle << "'" << type << ", " << binding << " (step '" << declaration.step
               << "'" << (declaration.conditional ? ", conditional" : "") << ")\n";
     if (declaration.meta) std::cout << "    meta: " << FormatMeta(*declaration.meta) << "\n";
@@ -232,6 +237,23 @@ int RunValidateSm5Command(const char* recipe_path) {
   }
 
   std::cout << "SM5 recipe is valid: " << recipe_path << " (" << parse_result.value().GetStepCount() << " step(s))\n";
+  return 0;
+}
+
+int RunValidateSpirvCommand(const char* recipe_path) {
+  auto parse_result = dxp::spirv::Recipe::ParseFromFile(recipe_path);
+  if (!parse_result) {
+    std::cerr << "[error] SPIR-V recipe parse failed: " << parse_result.error() << "\n";
+    return 1;
+  }
+
+  auto validate_result = dxp::spirv::ValidateRecipe(parse_result.value());
+  if (!validate_result) {
+    std::cerr << "[error] SPIR-V recipe validation failed: " << validate_result.error() << "\n";
+    return 1;
+  }
+
+  std::cout << "SPIR-V recipe is valid: " << recipe_path << " (" << parse_result.value().GetStepCount() << " step(s))\n";
   return 0;
 }
 
@@ -310,6 +332,41 @@ int RunPatchSm5Command(const char* input_path, const char* recipe_path, const ch
   return 0;
 }
 
+int RunPatchSpirvCommand(const char* input_path, const char* recipe_path, const char* output_path,
+                         const dxp::PatchOptions& options) {
+  std::vector<uint8_t> input_shader;
+  if (!ReadBinaryFile(input_path, input_shader)) {
+    std::cerr << "[error] Failed to read input shader: " << input_path << "\n";
+    return 1;
+  }
+
+  auto parse_result = dxp::spirv::Recipe::ParseFromFile(recipe_path);
+  if (!parse_result) {
+    std::cerr << "[error] Failed to parse SPIR-V recipe file: " << parse_result.error() << "\n";
+    return 1;
+  }
+
+  const auto patch_result = parse_result.value().Execute(input_shader, options);
+  if (!patch_result) {
+    std::cerr << "[error] SPIR-V patch operation failed: " << patch_result.error() << "\n";
+    return 1;
+  }
+
+  if (!WriteBinaryFile(std::string(output_path), patch_result.value().output_bytes)) {
+    std::cerr << "[error] Failed to write output shader: " << output_path << "\n";
+    return 1;
+  }
+
+  if (patch_result.value().modified) {
+    std::cout << "Patched SPIR-V shader written to: " << output_path << "\n";
+    for (const std::string& capability : patch_result.value().added_capabilities) std::cout << "  added capability: " << capability << "\n";
+    for (const std::string& extension : patch_result.value().added_extensions) std::cout << "  added extension: " << extension << "\n";
+  } else {
+    std::cout << "No rules matched — output identical to input: " << output_path << "\n";
+  }
+  return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -331,8 +388,8 @@ int main(int argc, char** argv) {
   }
 
   const std::string first = args[1];
-  if (first != "sm5" && first != "sm6") {
-    std::cerr << "[error] backend must be specified as 'sm5' or 'sm6'.\n";
+  if (first != "sm5" && first != "sm6" && first != "spirv") {
+    std::cerr << "[error] backend must be specified as 'sm5', 'sm6' or 'spirv'.\n";
     PrintUsage();
     return 1;
   }
@@ -347,7 +404,9 @@ int main(int argc, char** argv) {
       PrintUsage();
       return 1;
     }
-    exit_code = (backend == "sm5") ? RunValidateSm5Command(args[3]) : RunValidateSm6Command(args[3]);
+    exit_code = (backend == "sm5")   ? RunValidateSm5Command(args[3])
+                : (backend == "sm6") ? RunValidateSm6Command(args[3])
+                                     : RunValidateSpirvCommand(args[3]);
     if (exit_code == 0) {
       std::cout.flush();
       std::cerr.flush();
@@ -360,6 +419,7 @@ int main(int argc, char** argv) {
       PrintUsage();
       return 1;
     }
+    if (backend == "spirv") return RunInspectCommand<dxp::spirv::Recipe>("SPIR-V", args[3]);
     return backend == "sm5" ? RunInspectCommand<dxp::sm5::Recipe>("SM5", args[3]) : RunInspectCommand<dxp::sm6::Recipe>("SM6", args[3]);
   }
 
@@ -424,8 +484,9 @@ int main(int argc, char** argv) {
       }
     };
 
-    exit_code = (backend == "sm5") ? RunPatchSm5Command(input_path, recipe_path, output_path, options)
-                                   : RunPatchSm6Command(input_path, recipe_path, output_path, options);
+    exit_code = (backend == "sm5")   ? RunPatchSm5Command(input_path, recipe_path, output_path, options)
+                : (backend == "sm6") ? RunPatchSm6Command(input_path, recipe_path, output_path, options)
+                                     : RunPatchSpirvCommand(input_path, recipe_path, output_path, options);
 
     if (exit_code == 0) {
       std::cout.flush();

@@ -1,7 +1,7 @@
 # DirectXShaderPatcher
 
 Declarative shader patching API for **DXBC (SM5)** and **DXIL (SM6)**
-shader containers. 
+shader containers, and for **SPIR-V** modules. 
 
 Meant for patching shaders live during game runtime using patterns instead of manipulating bytecode manually.
 
@@ -45,7 +45,9 @@ dxp sm5 patch <recipe.recipe.yml> <input.cso> [output.cso] [--log-level <level>]
 dxp sm5 validate <recipe.recipe.yml>
 dxp sm6 patch <recipe.recipe.yml> <input.cso> [output.cso] [--log-level <level>]
 dxp sm6 validate <recipe.recipe.yml>
-dxp sm5|sm6 inspect <recipe.recipe.yml>
+dxp spirv patch <recipe.recipe.yml> <input.spv> [output.spv] [--log-level <level>]
+dxp spirv validate <recipe.recipe.yml>
+dxp sm5|sm6|spirv inspect <recipe.recipe.yml>
 ```
 
 `inspect` prints a recipe's `meta`, env variables and the resources it declares (types, bindings, cbuffer layouts and their `meta`).
@@ -56,6 +58,8 @@ Run `dxp --help` for the full usage reference.
 
 - [SM5 recipe schema](docs/sm5_recipe_schema.md)
 - [SM6 recipe schema](docs/sm6_recipe_schema.md)
+- [SPIR-V recipe schema](docs/spirv_recipe_schema.md), with the SPIR-V counterparts of SM5 and DXIL
+  [arithmetic](docs/spirv_arithmetic.md) and [resource instructions](docs/spirv_resources.md)
 - [Resource declarations, cbuffer fields and `meta`](docs/resource_declarations.md)
 - [SM5.1 output and register spaces](docs/sm51_upgrade.md)
 

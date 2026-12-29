@@ -1,0 +1,81 @@
+; SPIR-V
+; Version: 1.3
+; Generator: Khronos Glslang Reference Front End; 11
+; Bound: 45
+; Schema: 0
+               OpCapability Shader
+          %1 = OpExtInstImport "GLSL.std.450"
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint Fragment %main "main" %color %result %other
+               OpExecutionMode %main OriginUpperLeft
+               OpSource GLSL 450
+               OpName %main "main"
+               OpName %Tone_vf3_ "Tone(vf3;"
+               OpName %x "x"
+               OpName %x_0 "x"
+               OpName %color "color"
+               OpName %param "param"
+               OpName %result "result"
+               OpName %other "other"
+               OpName %albedo "albedo"
+               OpName %light_buffer "light_buffer"
+               OpDecorate %color Location 0
+               OpDecorate %result Location 0
+               OpDecorate %other Location 1
+               OpDecorate %albedo Binding 0
+               OpDecorate %albedo DescriptorSet 0
+               OpDecorate %light_buffer Binding 14
+               OpDecorate %light_buffer DescriptorSet 0
+       %void = OpTypeVoid
+          %3 = OpTypeFunction %void
+      %float = OpTypeFloat 32
+    %v3float = OpTypeVector %float 3
+%_ptr_Function_v3float = OpTypePointer Function %v3float
+          %9 = OpTypeFunction %void %_ptr_Function_v3float
+    %float_2 = OpConstant %float 2
+    %float_0 = OpConstant %float 0
+    %float_1 = OpConstant %float 1
+    %v4float = OpTypeVector %float 4
+%_ptr_Input_v4float = OpTypePointer Input %v4float
+      %color = OpVariable %_ptr_Input_v4float Input
+%_ptr_Output_v4float = OpTypePointer Output %v4float
+     %result = OpVariable %_ptr_Output_v4float Output
+      %other = OpVariable %_ptr_Output_v4float Output
+         %39 = OpConstantComposite %v4float %float_0 %float_0 %float_0 %float_0
+         %40 = OpTypeImage %float 2D 0 0 0 1 Unknown
+         %41 = OpTypeSampledImage %40
+%_ptr_UniformConstant_41 = OpTypePointer UniformConstant %41
+     %albedo = OpVariable %_ptr_UniformConstant_41 UniformConstant
+%light_buffer = OpVariable %_ptr_UniformConstant_41 UniformConstant
+       %main = OpFunction %void None %3
+          %5 = OpLabel
+        %x_0 = OpVariable %_ptr_Function_v3float Function
+      %param = OpVariable %_ptr_Function_v3float Function
+         %25 = OpLoad %v4float %color
+         %26 = OpVectorShuffle %v3float %25 %25 0 1 2
+               OpStore %x_0 %26
+         %28 = OpLoad %v3float %x_0
+               OpStore %param %28
+         %29 = OpFunctionCall %void %Tone_vf3_ %param
+         %30 = OpLoad %v3float %param
+               OpStore %x_0 %30
+         %33 = OpLoad %v3float %x_0
+         %34 = OpCompositeExtract %float %33 0
+         %35 = OpCompositeExtract %float %33 1
+         %36 = OpCompositeExtract %float %33 2
+         %37 = OpCompositeConstruct %v4float %34 %35 %36 %float_1
+               OpStore %result %37
+               OpStore %other %39
+               OpReturn
+               OpFunctionEnd
+  %Tone_vf3_ = OpFunction %void None %9
+          %x = OpFunctionParameter %_ptr_Function_v3float
+         %12 = OpLabel
+         %13 = OpLoad %v3float %x
+         %15 = OpVectorTimesScalar %v3float %13 %float_2
+         %18 = OpCompositeConstruct %v3float %float_0 %float_0 %float_0
+         %19 = OpCompositeConstruct %v3float %float_1 %float_1 %float_1
+         %20 = OpExtInst %v3float %1 FClamp %15 %18 %19
+               OpStore %x %20
+               OpReturn
+               OpFunctionEnd
