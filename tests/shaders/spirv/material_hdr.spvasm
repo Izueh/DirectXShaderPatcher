@@ -1,0 +1,173 @@
+; SPIR-V
+; Version: 1.3
+; Generator: Google spiregg; 0
+; Bound: 123
+; Schema: 0
+               OpCapability Shader
+          %1 = OpExtInstImport "GLSL.std.450"
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint Fragment %main "main" %in_var_TEXCOORD0 %in_var_COLOR0 %out_var_SV_Target
+               OpExecutionMode %main OriginUpperLeft
+               OpSource HLSL 600
+               OpName %type_2d_image "type.2d.image"
+               OpName %albedo "albedo"
+               OpName %light_buffer "light_buffer"
+               OpName %type_sampler "type.sampler"
+               OpName %s "s"
+               OpName %type_Material "type.Material"
+               OpMemberName %type_Material 0 "exposure"
+               OpMemberName %type_Material 1 "specular_power"
+               OpName %Material "Material"
+               OpName %type_Settings "type.Settings"
+               OpMemberName %type_Settings 0 "display_mode"
+               OpName %Settings "Settings"
+               OpName %in_var_TEXCOORD0 "in.var.TEXCOORD0"
+               OpName %in_var_COLOR0 "in.var.COLOR0"
+               OpName %out_var_SV_Target "out.var.SV_Target"
+               OpName %main "main"
+               OpName %type_sampled_image "type.sampled.image"
+               OpDecorate %in_var_TEXCOORD0 Location 0
+               OpDecorate %in_var_COLOR0 Location 1
+               OpDecorate %out_var_SV_Target Location 0
+               OpDecorate %albedo DescriptorSet 0
+               OpDecorate %albedo Binding 0
+               OpDecorate %light_buffer DescriptorSet 0
+               OpDecorate %light_buffer Binding 14
+               OpDecorate %s DescriptorSet 0
+               OpDecorate %s Binding 1
+               OpDecorate %Material DescriptorSet 0
+               OpDecorate %Material Binding 2
+               OpDecorate %Settings DescriptorSet 7
+               OpDecorate %Settings Binding 13
+               OpMemberDecorate %type_Material 0 Offset 0
+               OpMemberDecorate %type_Material 1 Offset 4
+               OpDecorate %type_Material Block
+               OpMemberDecorate %type_Settings 0 Offset 32
+               OpDecorate %type_Settings Block
+      %float = OpTypeFloat 32
+    %float_0 = OpConstant %float 0
+    %v4float = OpTypeVector %float 4
+         %19 = OpConstantComposite %v4float %float_0 %float_0 %float_0 %float_0
+        %int = OpTypeInt 32 1
+      %int_0 = OpConstant %int 0
+      %int_1 = OpConstant %int 1
+    %float_2 = OpConstant %float 2
+    %v3float = OpTypeVector %float 3
+         %25 = OpConstantComposite %v3float %float_0 %float_0 %float_0
+    %float_1 = OpConstant %float 1
+         %27 = OpConstantComposite %v3float %float_1 %float_1 %float_1
+       %uint = OpTypeInt 32 0
+     %uint_1 = OpConstant %uint 1
+%float_0_0892317966 = OpConstant %float 0.0892317966
+         %31 = OpConstantComposite %v3float %float_0_0892317966 %float_0_0892317966 %float_0_0892317966
+%float_0_599750519 = OpConstant %float 0.599750519
+%float_0_0507622398 = OpConstant %float 0.0507622398
+         %34 = OpConstantComposite %v3float %float_0_0507622398 %float_0_0507622398 %float_0_0507622398
+%float_0_909090936 = OpConstant %float 0.909090936
+%float_n1_00000002e_30 = OpConstant %float -1.00000002e+30
+%float_0_150000006 = OpConstant %float 0.150000006
+%float_0_0500000007 = OpConstant %float 0.0500000007
+         %39 = OpConstantComposite %v3float %float_0_0500000007 %float_0_0500000007 %float_0_0500000007
+%float_0_00400000019 = OpConstant %float 0.00400000019
+         %41 = OpConstantComposite %v3float %float_0_00400000019 %float_0_00400000019 %float_0_00400000019
+  %float_0_5 = OpConstant %float 0.5
+         %43 = OpConstantComposite %v3float %float_0_5 %float_0_5 %float_0_5
+%float_0_0599999987 = OpConstant %float 0.0599999987
+         %45 = OpConstantComposite %v3float %float_0_0599999987 %float_0_0599999987 %float_0_0599999987
+%float_0_0666666701 = OpConstant %float 0.0666666701
+         %47 = OpConstantComposite %v3float %float_0_0666666701 %float_0_0666666701 %float_0_0666666701
+%float_1_37906432 = OpConstant %float 1.37906432
+%type_2d_image = OpTypeImage %float 2D 2 0 0 1 Unknown
+%_ptr_UniformConstant_type_2d_image = OpTypePointer UniformConstant %type_2d_image
+%type_sampler = OpTypeSampler
+%_ptr_UniformConstant_type_sampler = OpTypePointer UniformConstant %type_sampler
+%type_Material = OpTypeStruct %float %float
+%_ptr_Uniform_type_Material = OpTypePointer Uniform %type_Material
+%type_Settings = OpTypeStruct %uint
+%_ptr_Uniform_type_Settings = OpTypePointer Uniform %type_Settings
+    %v2float = OpTypeVector %float 2
+%_ptr_Input_v2float = OpTypePointer Input %v2float
+%_ptr_Input_v4float = OpTypePointer Input %v4float
+%_ptr_Output_v4float = OpTypePointer Output %v4float
+       %void = OpTypeVoid
+         %58 = OpTypeFunction %void
+%type_sampled_image = OpTypeSampledImage %type_2d_image
+%_ptr_Uniform_float = OpTypePointer Uniform %float
+%_ptr_Uniform_uint = OpTypePointer Uniform %uint
+       %bool = OpTypeBool
+     %albedo = OpVariable %_ptr_UniformConstant_type_2d_image UniformConstant
+%light_buffer = OpVariable %_ptr_UniformConstant_type_2d_image UniformConstant
+          %s = OpVariable %_ptr_UniformConstant_type_sampler UniformConstant
+   %Material = OpVariable %_ptr_Uniform_type_Material Uniform
+   %Settings = OpVariable %_ptr_Uniform_type_Settings Uniform
+%in_var_TEXCOORD0 = OpVariable %_ptr_Input_v2float Input
+%in_var_COLOR0 = OpVariable %_ptr_Input_v4float Input
+%out_var_SV_Target = OpVariable %_ptr_Output_v4float Output
+       %main = OpFunction %void None %58
+         %62 = OpLabel
+         %63 = OpLoad %v2float %in_var_TEXCOORD0
+         %64 = OpLoad %v4float %in_var_COLOR0
+         %65 = OpLoad %type_2d_image %light_buffer
+         %66 = OpLoad %type_sampler %s
+         %67 = OpSampledImage %type_sampled_image %65 %66
+         %68 = OpImageSampleImplicitLod %v4float %67 %63 None
+         %69 = OpExtInst %v4float %1 NMax %68 %19
+         %70 = OpLoad %type_2d_image %albedo
+         %71 = OpLoad %type_sampler %s
+         %72 = OpSampledImage %type_sampled_image %70 %71
+         %73 = OpImageSampleImplicitLod %v4float %72 %63 None
+         %74 = OpVectorShuffle %v3float %73 %73 0 1 2
+         %75 = OpVectorShuffle %v3float %69 %69 0 1 2
+         %76 = OpFMul %v3float %74 %75
+         %77 = OpVectorShuffle %v3float %64 %64 1 2 3
+         %78 = OpCompositeExtract %float %64 0
+         %79 = OpAccessChain %_ptr_Uniform_float %Material %int_1
+         %80 = OpLoad %float %79
+         %81 = OpExtInst %float %1 Log2 %78
+         %82 = OpFMul %float %81 %80
+         %83 = OpExtInst %float %1 NMax %82 %float_n1_00000002e_30
+         %84 = OpExtInst %float %1 Exp2 %83
+         %85 = OpVectorTimesScalar %v3float %77 %84
+         %86 = OpCompositeExtract %float %69 3
+         %87 = OpVectorTimesScalar %v3float %85 %86
+         %88 = OpFAdd %v3float %76 %87
+         %89 = OpAccessChain %_ptr_Uniform_float %Material %int_0
+         %90 = OpLoad %float %89
+         %91 = OpVectorTimesScalar %v3float %88 %90
+         %92 = OpVectorTimesScalar %v3float %91 %float_2
+         %93 = OpVectorTimesScalar %v3float %92 %float_0_150000006
+         %94 = OpFAdd %v3float %93 %39
+         %95 = OpFMul %v3float %92 %94
+         %96 = OpFAdd %v3float %95 %41
+         %97 = OpFAdd %v3float %93 %43
+         %98 = OpFMul %v3float %92 %97
+         %99 = OpFAdd %v3float %98 %45
+        %100 = OpFDiv %v3float %96 %99
+        %101 = OpFSub %v3float %100 %47
+        %102 = OpVectorTimesScalar %v3float %101 %float_1_37906432
+        %103 = OpExtInst %v3float %1 FClamp %102 %25 %27
+        %104 = OpAccessChain %_ptr_Uniform_uint %Settings %int_0
+        %105 = OpLoad %uint %104
+        %106 = OpIEqual %bool %105 %uint_1
+               OpSelectionMerge %107 None
+               OpBranchConditional %106 %108 %107
+        %108 = OpLabel
+        %109 = OpFSub %v3float %91 %31
+        %110 = OpVectorTimesScalar %v3float %109 %float_0_599750519
+        %111 = OpFAdd %v3float %110 %34
+        %112 = OpExtInst %v3float %1 NMax %111 %25
+        %113 = OpExtInst %v3float %1 NMax %102 %25
+        %114 = OpExtInst %v3float %1 Log2 %112
+        %115 = OpVectorTimesScalar %v3float %114 %float_0_909090936
+        %116 = OpExtInst %v3float %1 Exp2 %115
+        %117 = OpExtInst %v3float %1 NMax %113 %116
+               OpBranch %107
+        %107 = OpLabel
+        %118 = OpPhi %v3float %103 %62 %117 %108
+        %119 = OpCompositeExtract %float %118 0
+        %120 = OpCompositeExtract %float %118 1
+        %121 = OpCompositeExtract %float %118 2
+        %122 = OpCompositeConstruct %v4float %119 %120 %121 %float_1
+               OpStore %out_var_SV_Target %122
+               OpReturn
+               OpFunctionEnd

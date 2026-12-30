@@ -1,0 +1,29 @@
+#version 450
+#ifdef VULKAN_MEMORY_MODEL
+#pragma use_vulkan_memory_model
+#endif
+// Source of access_3.spvasm (glslang, -V) and access_4.spvasm (glslang, -V --target-env
+// vulkan1.3 -DVULKAN_MEMORY_MODEL): memory accesses that HLSL does not have.
+#extension GL_EXT_nonuniform_qualifier : require
+layout(local_size_x = 8) in;
+layout(set = 0, binding = 0) uniform sampler2D textures[4];
+layout(set = 0, binding = 1, std430) buffer Header { uint count; layout(row_major) mat3x2 turn; vec4 colors[]; } header;
+layout(set = 0, binding = 2, std430) writeonly buffer Out { vec4 color; } result;
+layout(set = 0, binding = 3, std430) coherent buffer Shared { uint values[]; } many[2];
+layout(set = 0, binding = 4, rgba16f) writeonly uniform image2D target;
+layout(set = 0, binding = 5, r32ui) coherent uniform uimage2D counters;
+layout(set = 0, binding = 6, std140) uniform Settings { vec4 tint; float gains[4]; } settings;
+shared vec3 total;
+void main() {
+  const uvec2 id = gl_GlobalInvocationID.xy;
+  vec4 color = textureLod(textures[nonuniformEXT(id.x & 3)], vec2(id) * 0.125, 0.0) * settings.gains[2];
+  color.xy += header.turn[1] + header.colors[id.x].xy;
+  header.count = id.x;
+  many[1].values[id.x] = id.y;
+  total = color.xyz;
+  barrier();
+  color.x += float(many[id.x & 1].values[3]) + total.z;
+  result.color = color;
+  imageStore(target, ivec2(id), color);
+  imageStore(counters, ivec2(id.yx), uvec4(imageLoad(counters, ivec2(id)).x + 1));
+}

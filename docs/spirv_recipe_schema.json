@@ -1,0 +1,1218 @@
+{
+   "type": "object",
+   "properties": {
+      "env": {
+         "type": "object",
+         "additionalProperties": {
+            "$ref": "#/$defs/std::variant<bool,int32_t,uint32_t,int64_t,uint64_t,double>"
+         }
+      },
+      "meta": {
+         "description": "Opaque metadata for hosts: any YAML value, reported verbatim and never interpreted by DXP."
+      },
+      "steps": {
+         "type": "array",
+         "items": {
+            "type": "object",
+            "oneOf": [
+               {
+                  "type": "object",
+                  "properties": {
+                     "cbuffers": {
+                        "type": "array",
+                        "items": {
+                           "type": "object",
+                           "properties": {
+                              "binding": {
+                                 "$ref": "#/$defs/std::variant<std::string,uint32_t>"
+                              },
+                              "binding_limit": {
+                                 "$ref": "#/$defs/std::variant<std::string,uint32_t>"
+                              },
+                              "fields": {
+                                 "type": "array",
+                                 "items": {
+                                    "type": "object",
+                                    "properties": {
+                                       "default": {
+                                          "type": [
+                                             "number",
+                                             "boolean",
+                                             "array"
+                                          ],
+                                          "items": {
+                                             "type": "number"
+                                          },
+                                          "description": "Initial value: a number or bool broadcast to every component, or one number per component."
+                                       },
+                                       "meta": {
+                                          "description": "Opaque metadata for hosts: any YAML value, reported verbatim and never interpreted by DXP."
+                                       },
+                                       "name": {
+                                          "type": "string"
+                                       },
+                                       "offset": {
+                                          "$ref": "#/$defs/uint32_t"
+                                       },
+                                       "type": {
+                                          "$ref": "#/$defs/dxp::ComponentType"
+                                       },
+                                       "width": {
+                                          "$ref": "#/$defs/uint32_t"
+                                       }
+                                    },
+                                    "additionalProperties": false
+                                 }
+                              },
+                              "handle": {
+                                 "type": "string"
+                              },
+                              "meta": {
+                                 "description": "Opaque metadata for hosts: any YAML value, reported verbatim and never interpreted by DXP."
+                              },
+                              "reverse_bind": {
+                                 "type": "boolean"
+                              },
+                              "set": {
+                                 "$ref": "#/$defs/std::variant<std::string,uint32_t>"
+                              },
+                              "size": {
+                                 "$ref": "#/$defs/uint32_t"
+                              },
+                              "type": {
+                                 "type": "string"
+                              }
+                           },
+                           "additionalProperties": false
+                        }
+                     },
+                     "condition": {
+                        "$ref": "#/$defs/dxp::ConditionData"
+                     },
+                     "inputs": {
+                        "type": "array",
+                        "items": {
+                           "type": "object",
+                           "properties": {
+                              "built_in": {
+                                 "type": "string"
+                              },
+                              "comp_type": {
+                                 "$ref": "#/$defs/dxp::ComponentType"
+                              },
+                              "component": {
+                                 "$ref": "#/$defs/uint32_t"
+                              },
+                              "handle": {
+                                 "type": "string"
+                              },
+                              "interp_mode": {
+                                 "$ref": "#/$defs/dxp::sm5::model::InterpolationMode"
+                              },
+                              "location": {
+                                 "$ref": "#/$defs/uint32_t"
+                              },
+                              "vector_size": {
+                                 "$ref": "#/$defs/uint32_t"
+                              }
+                           },
+                           "additionalProperties": false
+                        }
+                     },
+                     "kind": {
+                        "const": "add_resource"
+                     },
+                     "name": {
+                        "type": "string"
+                     },
+                     "outputs": {
+                        "type": "array",
+                        "items": {
+                           "type": "object",
+                           "properties": {
+                              "built_in": {
+                                 "type": "string"
+                              },
+                              "comp_type": {
+                                 "$ref": "#/$defs/dxp::ComponentType"
+                              },
+                              "component": {
+                                 "$ref": "#/$defs/uint32_t"
+                              },
+                              "handle": {
+                                 "type": "string"
+                              },
+                              "location": {
+                                 "$ref": "#/$defs/uint32_t"
+                              },
+                              "vector_size": {
+                                 "$ref": "#/$defs/uint32_t"
+                              }
+                           },
+                           "additionalProperties": false
+                        }
+                     },
+                     "required": {
+                        "type": "boolean"
+                     },
+                     "samplers": {
+                        "type": "array",
+                        "items": {
+                           "type": "object",
+                           "properties": {
+                              "binding": {
+                                 "$ref": "#/$defs/std::variant<std::string,uint32_t>"
+                              },
+                              "binding_limit": {
+                                 "$ref": "#/$defs/std::variant<std::string,uint32_t>"
+                              },
+                              "handle": {
+                                 "type": "string"
+                              },
+                              "meta": {
+                                 "description": "Opaque metadata for hosts: any YAML value, reported verbatim and never interpreted by DXP."
+                              },
+                              "reverse_bind": {
+                                 "type": "boolean"
+                              },
+                              "set": {
+                                 "$ref": "#/$defs/std::variant<std::string,uint32_t>"
+                              }
+                           },
+                           "additionalProperties": false
+                        }
+                     },
+                     "textures": {
+                        "type": "array",
+                        "items": {
+                           "type": "object",
+                           "properties": {
+                              "binding": {
+                                 "$ref": "#/$defs/std::variant<std::string,uint32_t>"
+                              },
+                              "binding_limit": {
+                                 "$ref": "#/$defs/std::variant<std::string,uint32_t>"
+                              },
+                              "element_type": {
+                                 "$ref": "#/$defs/dxp::ComponentType"
+                              },
+                              "handle": {
+                                 "type": "string"
+                              },
+                              "kind": {
+                                 "$ref": "#/$defs/dxp::sm6::ResourceKind"
+                              },
+                              "meta": {
+                                 "description": "Opaque metadata for hosts: any YAML value, reported verbatim and never interpreted by DXP."
+                              },
+                              "reverse_bind": {
+                                 "type": "boolean"
+                              },
+                              "set": {
+                                 "$ref": "#/$defs/std::variant<std::string,uint32_t>"
+                              },
+                              "stride": {
+                                 "$ref": "#/$defs/uint32_t"
+                              }
+                           },
+                           "additionalProperties": false
+                        }
+                     },
+                     "uavs": {
+                        "type": "array",
+                        "items": {
+                           "type": "object",
+                           "properties": {
+                              "binding": {
+                                 "$ref": "#/$defs/std::variant<std::string,uint32_t>"
+                              },
+                              "binding_limit": {
+                                 "$ref": "#/$defs/std::variant<std::string,uint32_t>"
+                              },
+                              "element_type": {
+                                 "$ref": "#/$defs/dxp::ComponentType"
+                              },
+                              "format": {
+                                 "type": "string"
+                              },
+                              "globally_coherent": {
+                                 "type": "boolean"
+                              },
+                              "handle": {
+                                 "type": "string"
+                              },
+                              "kind": {
+                                 "$ref": "#/$defs/dxp::sm6::ResourceKind"
+                              },
+                              "meta": {
+                                 "description": "Opaque metadata for hosts: any YAML value, reported verbatim and never interpreted by DXP."
+                              },
+                              "reverse_bind": {
+                                 "type": "boolean"
+                              },
+                              "set": {
+                                 "$ref": "#/$defs/std::variant<std::string,uint32_t>"
+                              },
+                              "stride": {
+                                 "$ref": "#/$defs/uint32_t"
+                              }
+                           },
+                           "additionalProperties": false
+                        }
+                     }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                     "kind"
+                  ],
+                  "title": "add_resource"
+               },
+               {
+                  "type": "object",
+                  "properties": {
+                     "condition": {
+                        "$ref": "#/$defs/dxp::ConditionData"
+                     },
+                     "kind": {
+                        "const": "apply_rule"
+                     },
+                     "match_mode": {
+                        "type": "string",
+                        "oneOf": [
+                           {
+                              "title": "first",
+                              "const": "first"
+                           },
+                           {
+                              "title": "last",
+                              "const": "last"
+                           },
+                           {
+                              "title": "match_all",
+                              "const": "match_all"
+                           }
+                        ]
+                     },
+                     "name": {
+                        "type": "string"
+                     },
+                     "required": {
+                        "type": "boolean"
+                     },
+                     "rewrite_mode": {
+                        "type": "string",
+                        "oneOf": [
+                           {
+                              "title": "none",
+                              "const": "none"
+                           },
+                           {
+                              "title": "replace",
+                              "const": "replace"
+                           },
+                           {
+                              "title": "before",
+                              "const": "before"
+                           },
+                           {
+                              "title": "after",
+                              "const": "after"
+                           }
+                        ]
+                     },
+                     "rule": {
+                        "type": "object",
+                        "properties": {
+                           "emit": {
+                              "$ref": "#/$defs/std::vector<dxp::spirv::step::EmitPattern>"
+                           },
+                           "match": {
+                              "type": "object",
+                              "properties": {
+                                 "capture": {
+                                    "type": "string"
+                                 },
+                                 "entry_point": {
+                                    "type": "boolean"
+                                 },
+                                 "extract": {
+                                    "$ref": "#/$defs/dxp::spirv::step::ExtractValuePattern"
+                                 },
+                                 "feeds": {
+                                    "type": "object",
+                                    "properties": {
+                                       "components": {
+                                          "type": "string"
+                                       },
+                                       "output": {
+                                          "$ref": "#/$defs/uint32_t"
+                                       }
+                                    },
+                                    "additionalProperties": false
+                                 },
+                                 "group_operation": {
+                                    "$ref": "#/$defs/dxp::spirv::step::GroupOperation"
+                                 },
+                                 "opcode": {
+                                    "type": "string"
+                                 },
+                                 "operands": {
+                                    "$ref": "#/$defs/std::vector<dxp::spirv::step::OperandPattern>"
+                                 }
+                              },
+                              "additionalProperties": false
+                           },
+                           "name": {
+                              "type": "string"
+                           }
+                        },
+                        "additionalProperties": false
+                     }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                     "kind"
+                  ],
+                  "title": "apply_rule"
+               },
+               {
+                  "type": "object",
+                  "properties": {
+                     "condition": {
+                        "$ref": "#/$defs/dxp::ConditionData"
+                     },
+                     "kind": {
+                        "const": "check_opcode_count"
+                     },
+                     "name": {
+                        "type": "string"
+                     },
+                     "opcodes": {
+                        "$ref": "#/$defs/std::vector<std::string>"
+                     },
+                     "required": {
+                        "type": "boolean"
+                     }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                     "kind"
+                  ],
+                  "title": "check_opcode_count"
+               },
+               {
+                  "type": "object",
+                  "properties": {
+                     "condition": {
+                        "$ref": "#/$defs/dxp::ConditionData"
+                     },
+                     "kind": {
+                        "const": "check_resource_count"
+                     },
+                     "name": {
+                        "type": "string"
+                     },
+                     "required": {
+                        "type": "boolean"
+                     }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                     "kind"
+                  ],
+                  "title": "check_resource_count"
+               },
+               {
+                  "type": "object",
+                  "properties": {
+                     "condition": {
+                        "$ref": "#/$defs/dxp::ConditionData"
+                     },
+                     "kind": {
+                        "const": "check_shader_version"
+                     },
+                     "major": {
+                        "$ref": "#/$defs/int32_t"
+                     },
+                     "minor": {
+                        "$ref": "#/$defs/int32_t"
+                     },
+                     "name": {
+                        "type": "string"
+                     },
+                     "required": {
+                        "type": "boolean"
+                     }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                     "kind"
+                  ],
+                  "title": "check_shader_version"
+               },
+               {
+                  "type": "object",
+                  "properties": {
+                     "condition": {
+                        "$ref": "#/$defs/dxp::ConditionData"
+                     },
+                     "emit": {
+                        "$ref": "#/$defs/std::vector<dxp::spirv::step::EmitPattern>"
+                     },
+                     "kind": {
+                        "const": "declare_function"
+                     },
+                     "name": {
+                        "type": "string"
+                     },
+                     "params": {
+                        "$ref": "#/$defs/std::vector<std::string>"
+                     },
+                     "required": {
+                        "type": "boolean"
+                     },
+                     "return": {
+                        "$ref": "#/$defs/dxp::spirv::step::EmitOperand"
+                     }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                     "kind"
+                  ],
+                  "title": "declare_function"
+               }
+            ]
+         }
+      },
+      "version": {
+         "$ref": "#/$defs/uint32_t"
+      }
+   },
+   "additionalProperties": false,
+   "$defs": {
+      "dxp::ComponentType": {
+         "type": "string",
+         "oneOf": [
+            {
+               "title": "Invalid",
+               "const": "Invalid"
+            },
+            {
+               "title": "I1",
+               "const": "I1"
+            },
+            {
+               "title": "I16",
+               "const": "I16"
+            },
+            {
+               "title": "U16",
+               "const": "U16"
+            },
+            {
+               "title": "I32",
+               "const": "I32"
+            },
+            {
+               "title": "U32",
+               "const": "U32"
+            },
+            {
+               "title": "I64",
+               "const": "I64"
+            },
+            {
+               "title": "U64",
+               "const": "U64"
+            },
+            {
+               "title": "F16",
+               "const": "F16"
+            },
+            {
+               "title": "F32",
+               "const": "F32"
+            },
+            {
+               "title": "F64",
+               "const": "F64"
+            },
+            {
+               "title": "SNormF16",
+               "const": "SNormF16"
+            },
+            {
+               "title": "UNormF16",
+               "const": "UNormF16"
+            },
+            {
+               "title": "SNormF32",
+               "const": "SNormF32"
+            },
+            {
+               "title": "UNormF32",
+               "const": "UNormF32"
+            },
+            {
+               "title": "SNormF64",
+               "const": "SNormF64"
+            },
+            {
+               "title": "UNormF64",
+               "const": "UNormF64"
+            },
+            {
+               "title": "PackedS8x32",
+               "const": "PackedS8x32"
+            },
+            {
+               "title": "PackedU8x32",
+               "const": "PackedU8x32"
+            },
+            {
+               "title": "U8",
+               "const": "U8"
+            },
+            {
+               "title": "I8",
+               "const": "I8"
+            },
+            {
+               "title": "F8_E4M3FN",
+               "const": "F8_E4M3FN"
+            },
+            {
+               "title": "F8_E5M2",
+               "const": "F8_E5M2"
+            }
+         ]
+      },
+      "dxp::ConditionData": {
+         "type": "object",
+         "properties": {
+            "and": {
+               "$ref": "#/$defs/std::vector<dxp::ConditionData>"
+            },
+            "eq": {
+               "$ref": "#/$defs/dxp::ConditionData::Comparison"
+            },
+            "gt": {
+               "$ref": "#/$defs/dxp::ConditionData::Comparison"
+            },
+            "gte": {
+               "$ref": "#/$defs/dxp::ConditionData::Comparison"
+            },
+            "is": {
+               "type": "string"
+            },
+            "lt": {
+               "$ref": "#/$defs/dxp::ConditionData::Comparison"
+            },
+            "lte": {
+               "$ref": "#/$defs/dxp::ConditionData::Comparison"
+            },
+            "ne": {
+               "$ref": "#/$defs/dxp::ConditionData::Comparison"
+            },
+            "not": {
+               "type": "boolean"
+            },
+            "or": {
+               "$ref": "#/$defs/std::vector<dxp::ConditionData>"
+            }
+         },
+         "additionalProperties": false
+      },
+      "dxp::ConditionData::Comparison": {
+         "type": "object",
+         "properties": {
+            "lhs": {
+               "$ref": "#/$defs/std::variant<std::string,bool,int32_t,uint32_t,int64_t,uint64_t,double>"
+            },
+            "rhs": {
+               "$ref": "#/$defs/std::variant<std::string,bool,int32_t,uint32_t,int64_t,uint64_t,double>"
+            }
+         },
+         "additionalProperties": false
+      },
+      "dxp::sm5::model::InterpolationMode": {
+         "type": "string",
+         "oneOf": [
+            {
+               "title": "undefined",
+               "const": "undefined"
+            },
+            {
+               "title": "constant",
+               "const": "constant"
+            },
+            {
+               "title": "linear",
+               "const": "linear"
+            },
+            {
+               "title": "linear_centroid",
+               "const": "linear_centroid"
+            },
+            {
+               "title": "linear_noperspective",
+               "const": "linear_noperspective"
+            },
+            {
+               "title": "linear_noperspective_centroid",
+               "const": "linear_noperspective_centroid"
+            },
+            {
+               "title": "linear_sample",
+               "const": "linear_sample"
+            },
+            {
+               "title": "linear_noperspective_sample",
+               "const": "linear_noperspective_sample"
+            },
+            {
+               "title": "invalid",
+               "const": "invalid"
+            }
+         ]
+      },
+      "dxp::sm6::ResourceKind": {
+         "type": "string",
+         "oneOf": [
+            {
+               "title": "Invalid",
+               "const": "Invalid"
+            },
+            {
+               "title": "Texture1D",
+               "const": "Texture1D"
+            },
+            {
+               "title": "Texture2D",
+               "const": "Texture2D"
+            },
+            {
+               "title": "Texture2DMS",
+               "const": "Texture2DMS"
+            },
+            {
+               "title": "Texture3D",
+               "const": "Texture3D"
+            },
+            {
+               "title": "TextureCube",
+               "const": "TextureCube"
+            },
+            {
+               "title": "Texture1DArray",
+               "const": "Texture1DArray"
+            },
+            {
+               "title": "Texture2DArray",
+               "const": "Texture2DArray"
+            },
+            {
+               "title": "Texture2DMSArray",
+               "const": "Texture2DMSArray"
+            },
+            {
+               "title": "TextureCubeArray",
+               "const": "TextureCubeArray"
+            },
+            {
+               "title": "TypedBuffer",
+               "const": "TypedBuffer"
+            },
+            {
+               "title": "RawBuffer",
+               "const": "RawBuffer"
+            },
+            {
+               "title": "StructuredBuffer",
+               "const": "StructuredBuffer"
+            },
+            {
+               "title": "CBuffer",
+               "const": "CBuffer"
+            },
+            {
+               "title": "Sampler",
+               "const": "Sampler"
+            },
+            {
+               "title": "TBuffer",
+               "const": "TBuffer"
+            },
+            {
+               "title": "RTAccelerationStructure",
+               "const": "RTAccelerationStructure"
+            },
+            {
+               "title": "FeedbackTexture2D",
+               "const": "FeedbackTexture2D"
+            },
+            {
+               "title": "FeedbackTexture2DArray",
+               "const": "FeedbackTexture2DArray"
+            },
+            {
+               "title": "NumEntries",
+               "const": "NumEntries"
+            }
+         ]
+      },
+      "dxp::spirv::step::EmitCBufferField": {
+         "type": "object",
+         "properties": {
+            "field": {
+               "type": "string"
+            },
+            "handle": {
+               "type": "string"
+            }
+         },
+         "additionalProperties": false
+      },
+      "dxp::spirv::step::EmitOperand": {
+         "type": "object",
+         "properties": {
+            "capture": {
+               "type": "string"
+            },
+            "cbuffer_field": {
+               "$ref": "#/$defs/dxp::spirv::step::EmitCBufferField"
+            },
+            "component_type": {
+               "$ref": "#/$defs/dxp::ComponentType"
+            },
+            "components": {
+               "type": "string"
+            },
+            "constant": {
+               "$ref": "#/$defs/std::variant<std::string,double,std::vector<std::variant<std::string,double>>>"
+            },
+            "function": {
+               "type": "string"
+            },
+            "group_operation": {
+               "$ref": "#/$defs/dxp::spirv::step::GroupOperation"
+            },
+            "handle": {
+               "type": "string"
+            },
+            "image_operand": {
+               "type": "string",
+               "oneOf": [
+                  {
+                     "title": "Bias",
+                     "const": "Bias"
+                  },
+                  {
+                     "title": "Lod",
+                     "const": "Lod"
+                  },
+                  {
+                     "title": "Grad",
+                     "const": "Grad"
+                  },
+                  {
+                     "title": "ConstOffset",
+                     "const": "ConstOffset"
+                  },
+                  {
+                     "title": "Offset",
+                     "const": "Offset"
+                  },
+                  {
+                     "title": "Sample",
+                     "const": "Sample"
+                  },
+                  {
+                     "title": "MinLod",
+                     "const": "MinLod"
+                  }
+               ]
+            },
+            "opcode": {
+               "type": "string"
+            },
+            "operands": {
+               "$ref": "#/$defs/std::vector<dxp::spirv::step::EmitOperand>"
+            },
+            "result_component_type": {
+               "$ref": "#/$defs/dxp::ComponentType"
+            }
+         },
+         "additionalProperties": false
+      },
+      "dxp::spirv::step::ExtractValuePattern": {
+         "type": "object",
+         "properties": {
+            "indices": {
+               "type": "array",
+               "items": {
+                  "$ref": "#/$defs/uint32_t"
+               }
+            }
+         },
+         "additionalProperties": false
+      },
+      "dxp::spirv::step::GroupOperation": {
+         "type": "string",
+         "oneOf": [
+            {
+               "title": "reduce",
+               "const": "reduce"
+            },
+            {
+               "title": "inclusive_scan",
+               "const": "inclusive_scan"
+            },
+            {
+               "title": "exclusive_scan",
+               "const": "exclusive_scan"
+            }
+         ]
+      },
+      "dxp::spirv::step::InterfacePattern": {
+         "type": "object",
+         "properties": {
+            "built_in": {
+               "type": "string"
+            },
+            "components": {
+               "type": "string"
+            },
+            "interp_mode": {
+               "$ref": "#/$defs/dxp::sm5::model::InterpolationMode"
+            },
+            "location": {
+               "$ref": "#/$defs/uint32_t"
+            }
+         },
+         "additionalProperties": false
+      },
+      "int32_t": {
+         "type": "integer",
+         "minimum": -2147483648,
+         "maximum": 2147483647
+      },
+      "std::variant<bool,int32_t,uint32_t,int64_t,uint64_t,double>": {
+         "type": [
+            "number",
+            "boolean"
+         ],
+         "oneOf": [
+            {
+               "type": "boolean",
+               "title": "bool"
+            },
+            {
+               "type": "integer",
+               "title": "int32_t",
+               "minimum": -2147483648,
+               "maximum": 2147483647
+            },
+            {
+               "type": "integer",
+               "title": "uint32_t",
+               "minimum": 0,
+               "maximum": 4294967295
+            },
+            {
+               "type": "integer",
+               "title": "int64_t",
+               "minimum": -9.223372036854776E18,
+               "maximum": 9.223372036854776E18
+            },
+            {
+               "type": "integer",
+               "title": "uint64_t",
+               "minimum": 0,
+               "maximum": 1.8446744073709552E19
+            },
+            {
+               "type": "number",
+               "title": "double",
+               "minimum": -1.7976931348623157E308,
+               "maximum": 1.7976931348623157E308
+            }
+         ]
+      },
+      "std::variant<std::string,bool,int32_t,uint32_t,int64_t,uint64_t,double>": {
+         "type": [
+            "number",
+            "string",
+            "boolean"
+         ],
+         "oneOf": [
+            {
+               "type": "string",
+               "title": "std::string"
+            },
+            {
+               "type": "boolean",
+               "title": "bool"
+            },
+            {
+               "type": "integer",
+               "title": "int32_t",
+               "minimum": -2147483648,
+               "maximum": 2147483647
+            },
+            {
+               "type": "integer",
+               "title": "uint32_t",
+               "minimum": 0,
+               "maximum": 4294967295
+            },
+            {
+               "type": "integer",
+               "title": "int64_t",
+               "minimum": -9.223372036854776E18,
+               "maximum": 9.223372036854776E18
+            },
+            {
+               "type": "integer",
+               "title": "uint64_t",
+               "minimum": 0,
+               "maximum": 1.8446744073709552E19
+            },
+            {
+               "type": "number",
+               "title": "double",
+               "minimum": -1.7976931348623157E308,
+               "maximum": 1.7976931348623157E308
+            }
+         ]
+      },
+      "std::variant<std::string,double,std::vector<std::variant<std::string,double>>>": {
+         "type": [
+            "number",
+            "string",
+            "array"
+         ],
+         "oneOf": [
+            {
+               "type": "string",
+               "title": "std::string"
+            },
+            {
+               "type": "number",
+               "title": "double",
+               "minimum": -1.7976931348623157E308,
+               "maximum": 1.7976931348623157E308
+            },
+            {
+               "type": "array",
+               "items": {
+                  "$ref": "#/$defs/std::variant<std::string,double>"
+               },
+               "title": "std::vector<std::variant<std::string,double>>"
+            }
+         ]
+      },
+      "std::variant<std::string,double>": {
+         "type": [
+            "number",
+            "string"
+         ],
+         "oneOf": [
+            {
+               "type": "string",
+               "title": "std::string"
+            },
+            {
+               "type": "number",
+               "title": "double",
+               "minimum": -1.7976931348623157E308,
+               "maximum": 1.7976931348623157E308
+            }
+         ]
+      },
+      "std::variant<std::string,uint32_t>": {
+         "type": [
+            "number",
+            "string"
+         ],
+         "oneOf": [
+            {
+               "type": "string",
+               "title": "std::string"
+            },
+            {
+               "type": "integer",
+               "title": "uint32_t",
+               "minimum": 0,
+               "maximum": 4294967295
+            }
+         ]
+      },
+      "std::vector<dxp::ConditionData>": {
+         "type": "array",
+         "items": {
+            "$ref": "#/$defs/dxp::ConditionData"
+         }
+      },
+      "std::vector<dxp::spirv::step::EmitOperand>": {
+         "type": "array",
+         "items": {
+            "$ref": "#/$defs/dxp::spirv::step::EmitOperand"
+         }
+      },
+      "std::vector<dxp::spirv::step::EmitPattern>": {
+         "type": "array",
+         "items": {
+            "type": "object",
+            "properties": {
+               "capture": {
+                  "type": "string"
+               },
+               "cbuffer_field": {
+                  "$ref": "#/$defs/dxp::spirv::step::EmitCBufferField"
+               },
+               "component_type": {
+                  "$ref": "#/$defs/dxp::ComponentType"
+               },
+               "components": {
+                  "type": "string"
+               },
+               "constant": {
+                  "$ref": "#/$defs/std::variant<std::string,double,std::vector<std::variant<std::string,double>>>"
+               },
+               "function": {
+                  "type": "string"
+               },
+               "group_operation": {
+                  "$ref": "#/$defs/dxp::spirv::step::GroupOperation"
+               },
+               "handle": {
+                  "type": "string"
+               },
+               "name": {
+                  "type": "string"
+               },
+               "opcode": {
+                  "type": "string"
+               },
+               "operands": {
+                  "$ref": "#/$defs/std::vector<dxp::spirv::step::EmitOperand>"
+               },
+               "replace_captured": {
+                  "type": "string"
+               },
+               "result_component_type": {
+                  "$ref": "#/$defs/dxp::ComponentType"
+               }
+            },
+            "additionalProperties": false
+         }
+      },
+      "std::vector<dxp::spirv::step::OperandPattern>": {
+         "type": "array",
+         "items": {
+            "type": "object",
+            "properties": {
+               "capture": {
+                  "type": "string"
+               },
+               "constant": {
+                  "$ref": "#/$defs/std::variant<std::string,double,std::vector<std::variant<std::string,double>>>"
+               },
+               "extract": {
+                  "$ref": "#/$defs/dxp::spirv::step::ExtractValuePattern"
+               },
+               "group_operation": {
+                  "$ref": "#/$defs/dxp::spirv::step::GroupOperation"
+               },
+               "input": {
+                  "$ref": "#/$defs/dxp::spirv::step::InterfacePattern"
+               },
+               "match_capture": {
+                  "type": "string"
+               },
+               "opcode": {
+                  "type": "string"
+               },
+               "operands": {
+                  "$ref": "#/$defs/std::vector<dxp::spirv::step::OperandPattern>"
+               },
+               "output": {
+                  "$ref": "#/$defs/dxp::spirv::step::InterfacePattern"
+               },
+               "resource": {
+                  "type": "object",
+                  "properties": {
+                     "binding": {
+                        "$ref": "#/$defs/uint32_t"
+                     },
+                     "element_type": {
+                        "$ref": "#/$defs/dxp::ComponentType"
+                     },
+                     "offset": {
+                        "$ref": "#/$defs/std::variant<std::string,double,std::vector<std::variant<std::string,double>>>"
+                     },
+                     "resource_class": {
+                        "type": "string",
+                        "oneOf": [
+                           {
+                              "title": "SRV",
+                              "const": "SRV"
+                           },
+                           {
+                              "title": "UAV",
+                              "const": "UAV"
+                           },
+                           {
+                              "title": "CBuffer",
+                              "const": "CBuffer"
+                           },
+                           {
+                              "title": "Sampler",
+                              "const": "Sampler"
+                           },
+                           {
+                              "title": "Invalid",
+                              "const": "Invalid"
+                           }
+                        ]
+                     },
+                     "resource_kind": {
+                        "$ref": "#/$defs/dxp::sm6::ResourceKind"
+                     },
+                     "resource_name": {
+                        "type": "string"
+                     },
+                     "resource_name_like": {
+                        "type": "string"
+                     },
+                     "set": {
+                        "$ref": "#/$defs/uint32_t"
+                     },
+                     "stride": {
+                        "$ref": "#/$defs/uint32_t"
+                     }
+                  },
+                  "additionalProperties": false
+               }
+            },
+            "additionalProperties": false
+         }
+      },
+      "std::vector<std::string>": {
+         "type": "array",
+         "items": {
+            "type": "string"
+         }
+      },
+      "uint32_t": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 4294967295
+      }
+   },
+   "title": "SPIR-V YAML Recipe Schema",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "$id": "https://github.com/DirectXShaderPatcher/docs/spirv_recipe_schema.json",
+   "description": "JSON Schema for dxp::spirv YAML recipes: add_resource, declare_function, apply_rule, check_shader_version, check_opcode_count, and check_resource_count steps."
+}

@@ -55,3 +55,22 @@ does not publish captures or mutate the shader. Sequence and window discovery
 belong to `Match.cpp`; match selection, exports, capture publication, anchor
 selection, and replacement checks stay in `ApplyRuleStep.cpp`. SM6's rewrite
 operations are free helpers there rather than methods on `MatchResult`.
+
+SPIR-V follows the same organization in `src/dxp/spirv/step/common`, on top of
+`ShaderProgram`, an editor of the module's words that preserves instructions it
+does not know. It differs in these points:
+
+- `Match.hpp` matches one instruction and the definitions of its operands instead
+  of a sequence, because compilers order the same calculation differently.
+- `OutputFlow.hpp` finds the values that reach a shader output, for `feeds`, and
+  rewires only the path to it.
+- `Emit.cpp` has a table of the instructions a recipe can emit with their operand
+  types, because DXP does not validate the module before the driver gets it. Image
+  instructions have a table of their operands (`kImageInstructions`).
+- `EmitResult` is as in SM6: instructions without a result (in the table `kEffects`)
+  are successful emissions without a value. `EmitReadsWritable` tells
+  `ApplyRuleStep.cpp` which reads access memory the shader can write. The step keeps
+  those reads at the matched instruction.
+- `Recipe.cpp` checks after all steps that every added output is written on every
+  path through the shader, because several rules can write it. In SM6 the DXIL
+  validator does that.

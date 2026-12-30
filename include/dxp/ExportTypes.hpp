@@ -164,6 +164,7 @@ struct ResourceTypeInfo {
   std::optional<uint32_t> vector_width;        ///< Element component count (SM6 textures/UAVs).
   std::optional<uint32_t> structure_stride;    ///< Structured buffers.
   std::optional<CBufferLayout> cbuffer;        ///< Constant buffers declared with fields.
+  std::optional<std::string> format;           ///< SPIR-V typed UAVs: image format name (e.g. Rgba16f). The bound view must have this format, unless it is Unknown.
 };
 
 /// @brief Resource binding produced by patching.
@@ -205,6 +206,7 @@ struct ResourceUsage {
   std::optional<uint32_t> structure_stride;
   std::optional<SignatureSemantic> semantic;
   std::optional<InterpolationMode> interpolation;
+  std::optional<std::string> built_in;  ///< SPIR-V inputs and outputs: built-in name (e.g. FragCoord), also set when there is no matching `semantic`.
 };
 
 /// @brief Immediate values found during pattern matching.

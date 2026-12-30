@@ -1,0 +1,387 @@
+; SPIR-V
+; Version: 1.0
+; Generator: Google spiregg; 0
+; Bound: 249
+; Schema: 0
+               OpCapability Shader
+               OpCapability Sampled1D
+               OpCapability SampledBuffer
+               OpCapability ImageBuffer
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint Fragment %main "main" %gl_FragCoord %in_var_COLOR0 %in_var_TEXCOORD0 %in_var_TEXCOORD1 %in_var_TEXCOORD2 %gl_FrontFacing %out_var_SV_Target0
+               OpExecutionMode %main OriginUpperLeft
+               OpSource HLSL 600
+               OpName %type_1d_image "type.1d.image"
+               OpName %line_texture "line_texture"
+               OpName %type_2d_image "type.2d.image"
+               OpName %color_texture "color_texture"
+               OpName %type_2d_image_array "type.2d.image.array"
+               OpName %layers "layers"
+               OpName %type_2d_image_0 "type.2d.image"
+               OpName %samples "samples"
+               OpName %type_3d_image "type.3d.image"
+               OpName %volume "volume"
+               OpName %type_cube_image "type.cube.image"
+               OpName %sky "sky"
+               OpName %type_cube_image_array "type.cube.image.array"
+               OpName %skies "skies"
+               OpName %type_2d_image_1 "type.2d.image"
+               OpName %ids "ids"
+               OpName %type_buffer_image "type.buffer.image"
+               OpName %typed "typed"
+               OpName %type_ByteAddressBuffer "type.ByteAddressBuffer"
+               OpName %raw "raw"
+               OpName %type_StructuredBuffer_Item "type.StructuredBuffer.Item"
+               OpName %Item "Item"
+               OpMemberName %Item 0 "color"
+               OpMemberName %Item 1 "scale"
+               OpMemberName %Item 2 "flags"
+               OpMemberName %Item 3 "pad"
+               OpName %items "items"
+               OpName %type_2d_image_2 "type.2d.image"
+               OpName %target "target"
+               OpName %type_buffer_image_0 "type.buffer.image"
+               OpName %counters "counters"
+               OpName %type_RWByteAddressBuffer "type.RWByteAddressBuffer"
+               OpName %raw_target "raw_target"
+               OpName %type_RWStructuredBuffer_Item "type.RWStructuredBuffer.Item"
+               OpName %item_target "item_target"
+               OpName %type_sampler "type.sampler"
+               OpName %linear_clamp "linear_clamp"
+               OpName %type_Settings "type.Settings"
+               OpMemberName %type_Settings 0 "tint"
+               OpMemberName %type_Settings 1 "unused"
+               OpMemberName %type_Settings 2 "gain"
+               OpName %Settings "Settings"
+               OpName %in_var_COLOR0 "in.var.COLOR0"
+               OpName %in_var_TEXCOORD0 "in.var.TEXCOORD0"
+               OpName %in_var_TEXCOORD1 "in.var.TEXCOORD1"
+               OpName %in_var_TEXCOORD2 "in.var.TEXCOORD2"
+               OpName %out_var_SV_Target0 "out.var.SV_Target0"
+               OpName %main "main"
+               OpName %type_sampled_image "type.sampled.image"
+               OpName %type_sampled_image_0 "type.sampled.image"
+               OpName %type_sampled_image_1 "type.sampled.image"
+               OpName %type_sampled_image_2 "type.sampled.image"
+               OpName %type_sampled_image_3 "type.sampled.image"
+               OpName %type_sampled_image_4 "type.sampled.image"
+               OpDecorate %gl_FragCoord BuiltIn FragCoord
+               OpDecorate %in_var_TEXCOORD0 NoPerspective
+               OpDecorate %in_var_TEXCOORD1 Centroid
+               OpDecorate %in_var_TEXCOORD2 Flat
+               OpDecorate %gl_FrontFacing BuiltIn FrontFacing
+               OpDecorate %gl_FrontFacing Flat
+               OpDecorate %in_var_COLOR0 Location 0
+               OpDecorate %in_var_TEXCOORD0 Location 1
+               OpDecorate %in_var_TEXCOORD1 Location 2
+               OpDecorate %in_var_TEXCOORD2 Location 3
+               OpDecorate %out_var_SV_Target0 Location 0
+               OpDecorate %line_texture DescriptorSet 1
+               OpDecorate %line_texture Binding 0
+               OpDecorate %color_texture DescriptorSet 1
+               OpDecorate %color_texture Binding 1
+               OpDecorate %layers DescriptorSet 1
+               OpDecorate %layers Binding 2
+               OpDecorate %samples DescriptorSet 1
+               OpDecorate %samples Binding 3
+               OpDecorate %volume DescriptorSet 1
+               OpDecorate %volume Binding 4
+               OpDecorate %sky DescriptorSet 1
+               OpDecorate %sky Binding 5
+               OpDecorate %skies DescriptorSet 1
+               OpDecorate %skies Binding 6
+               OpDecorate %ids DescriptorSet 1
+               OpDecorate %ids Binding 7
+               OpDecorate %typed DescriptorSet 1
+               OpDecorate %typed Binding 8
+               OpDecorate %raw DescriptorSet 1
+               OpDecorate %raw Binding 9
+               OpDecorate %items DescriptorSet 1
+               OpDecorate %items Binding 10
+               OpDecorate %target DescriptorSet 1
+               OpDecorate %target Binding 11
+               OpDecorate %counters DescriptorSet 1
+               OpDecorate %counters Binding 12
+               OpDecorate %raw_target DescriptorSet 1
+               OpDecorate %raw_target Binding 13
+               OpDecorate %item_target DescriptorSet 1
+               OpDecorate %item_target Binding 14
+               OpDecorate %linear_clamp DescriptorSet 1
+               OpDecorate %linear_clamp Binding 15
+               OpDecorate %Settings DescriptorSet 1
+               OpDecorate %Settings Binding 16
+               OpDecorate %_runtimearr_uint ArrayStride 4
+               OpMemberDecorate %type_ByteAddressBuffer 0 Offset 0
+               OpMemberDecorate %type_ByteAddressBuffer 0 NonWritable
+               OpDecorate %type_ByteAddressBuffer BufferBlock
+               OpMemberDecorate %Item 0 Offset 0
+               OpMemberDecorate %Item 1 Offset 16
+               OpMemberDecorate %Item 2 Offset 24
+               OpMemberDecorate %Item 3 Offset 28
+               OpDecorate %_runtimearr_Item ArrayStride 32
+               OpMemberDecorate %type_StructuredBuffer_Item 0 Offset 0
+               OpMemberDecorate %type_StructuredBuffer_Item 0 NonWritable
+               OpDecorate %type_StructuredBuffer_Item BufferBlock
+               OpMemberDecorate %type_RWByteAddressBuffer 0 Offset 0
+               OpDecorate %type_RWByteAddressBuffer BufferBlock
+               OpMemberDecorate %type_RWStructuredBuffer_Item 0 Offset 0
+               OpDecorate %type_RWStructuredBuffer_Item BufferBlock
+               OpMemberDecorate %type_Settings 0 Offset 0
+               OpMemberDecorate %type_Settings 1 Offset 16
+               OpMemberDecorate %type_Settings 2 Offset 24
+               OpDecorate %type_Settings Block
+        %int = OpTypeInt 32 1
+      %int_2 = OpConstant %int 2
+      %int_0 = OpConstant %int 0
+      %float = OpTypeFloat 32
+    %float_2 = OpConstant %float 2
+    %float_3 = OpConstant %float 3
+    %float_1 = OpConstant %float 1
+    %float_4 = OpConstant %float 4
+    %float_5 = OpConstant %float 5
+      %int_1 = OpConstant %int 1
+    %float_6 = OpConstant %float 6
+    %float_7 = OpConstant %float 7
+    %float_8 = OpConstant %float 8
+    %float_9 = OpConstant %float 9
+   %float_10 = OpConstant %float 10
+       %uint = OpTypeInt 32 0
+     %uint_2 = OpConstant %uint 2
+     %uint_0 = OpConstant %uint 0
+     %uint_1 = OpConstant %uint 1
+     %uint_3 = OpConstant %uint 3
+   %float_11 = OpConstant %float 11
+   %float_12 = OpConstant %float 12
+   %float_13 = OpConstant %float 13
+      %int_3 = OpConstant %int 3
+   %float_14 = OpConstant %float 14
+     %uint_4 = OpConstant %uint 4
+   %float_15 = OpConstant %float 15
+   %float_16 = OpConstant %float 16
+   %float_17 = OpConstant %float 17
+   %float_18 = OpConstant %float 18
+   %float_19 = OpConstant %float 19
+  %float_0_5 = OpConstant %float 0.5
+     %v2uint = OpTypeVector %uint 2
+         %85 = OpConstantComposite %v2uint %uint_1 %uint_2
+     %uint_5 = OpConstant %uint 5
+     %uint_7 = OpConstant %uint 7
+%type_1d_image = OpTypeImage %float 1D 2 0 0 1 Unknown
+%_ptr_UniformConstant_type_1d_image = OpTypePointer UniformConstant %type_1d_image
+%type_2d_image = OpTypeImage %float 2D 2 0 0 1 Unknown
+%_ptr_UniformConstant_type_2d_image = OpTypePointer UniformConstant %type_2d_image
+%type_2d_image_array = OpTypeImage %float 2D 2 1 0 1 Unknown
+%_ptr_UniformConstant_type_2d_image_array = OpTypePointer UniformConstant %type_2d_image_array
+%type_2d_image_0 = OpTypeImage %float 2D 2 0 1 1 Unknown
+%_ptr_UniformConstant_type_2d_image_0 = OpTypePointer UniformConstant %type_2d_image_0
+%type_3d_image = OpTypeImage %float 3D 2 0 0 1 Unknown
+%_ptr_UniformConstant_type_3d_image = OpTypePointer UniformConstant %type_3d_image
+%type_cube_image = OpTypeImage %float Cube 2 0 0 1 Unknown
+%_ptr_UniformConstant_type_cube_image = OpTypePointer UniformConstant %type_cube_image
+%type_cube_image_array = OpTypeImage %float Cube 2 1 0 1 Unknown
+%_ptr_UniformConstant_type_cube_image_array = OpTypePointer UniformConstant %type_cube_image_array
+%type_2d_image_1 = OpTypeImage %uint 2D 2 0 0 1 Unknown
+%_ptr_UniformConstant_type_2d_image_1 = OpTypePointer UniformConstant %type_2d_image_1
+%type_buffer_image = OpTypeImage %float Buffer 2 0 0 1 Rgba32f
+%_ptr_UniformConstant_type_buffer_image = OpTypePointer UniformConstant %type_buffer_image
+%_runtimearr_uint = OpTypeRuntimeArray %uint
+%type_ByteAddressBuffer = OpTypeStruct %_runtimearr_uint
+%_ptr_Uniform_type_ByteAddressBuffer = OpTypePointer Uniform %type_ByteAddressBuffer
+    %v4float = OpTypeVector %float 4
+    %v2float = OpTypeVector %float 2
+       %Item = OpTypeStruct %v4float %v2float %uint %uint
+%_runtimearr_Item = OpTypeRuntimeArray %Item
+%type_StructuredBuffer_Item = OpTypeStruct %_runtimearr_Item
+%_ptr_Uniform_type_StructuredBuffer_Item = OpTypePointer Uniform %type_StructuredBuffer_Item
+%type_2d_image_2 = OpTypeImage %float 2D 2 0 0 2 Rgba32f
+%_ptr_UniformConstant_type_2d_image_2 = OpTypePointer UniformConstant %type_2d_image_2
+%type_buffer_image_0 = OpTypeImage %uint Buffer 2 0 0 2 R32ui
+%_ptr_UniformConstant_type_buffer_image_0 = OpTypePointer UniformConstant %type_buffer_image_0
+%type_RWByteAddressBuffer = OpTypeStruct %_runtimearr_uint
+%_ptr_Uniform_type_RWByteAddressBuffer = OpTypePointer Uniform %type_RWByteAddressBuffer
+%type_RWStructuredBuffer_Item = OpTypeStruct %_runtimearr_Item
+%_ptr_Uniform_type_RWStructuredBuffer_Item = OpTypePointer Uniform %type_RWStructuredBuffer_Item
+%type_sampler = OpTypeSampler
+%_ptr_UniformConstant_type_sampler = OpTypePointer UniformConstant %type_sampler
+%type_Settings = OpTypeStruct %v4float %v2float %v2float
+%_ptr_Uniform_type_Settings = OpTypePointer Uniform %type_Settings
+%_ptr_Input_v4float = OpTypePointer Input %v4float
+%_ptr_Input_v2float = OpTypePointer Input %v2float
+%_ptr_Input_uint = OpTypePointer Input %uint
+       %bool = OpTypeBool
+%_ptr_Input_bool = OpTypePointer Input %bool
+%_ptr_Output_v4float = OpTypePointer Output %v4float
+       %void = OpTypeVoid
+        %114 = OpTypeFunction %void
+%type_sampled_image = OpTypeSampledImage %type_1d_image
+%type_sampled_image_0 = OpTypeSampledImage %type_2d_image
+    %v3float = OpTypeVector %float 3
+%type_sampled_image_1 = OpTypeSampledImage %type_2d_image_array
+      %v2int = OpTypeVector %int 2
+%type_sampled_image_2 = OpTypeSampledImage %type_3d_image
+%type_sampled_image_3 = OpTypeSampledImage %type_cube_image
+%type_sampled_image_4 = OpTypeSampledImage %type_cube_image_array
+      %v3int = OpTypeVector %int 3
+     %v4uint = OpTypeVector %uint 4
+%_ptr_Uniform_uint = OpTypePointer Uniform %uint
+%_ptr_Uniform_v4float = OpTypePointer Uniform %v4float
+%_ptr_Uniform_v2float = OpTypePointer Uniform %v2float
+%line_texture = OpVariable %_ptr_UniformConstant_type_1d_image UniformConstant
+%color_texture = OpVariable %_ptr_UniformConstant_type_2d_image UniformConstant
+     %layers = OpVariable %_ptr_UniformConstant_type_2d_image_array UniformConstant
+    %samples = OpVariable %_ptr_UniformConstant_type_2d_image_0 UniformConstant
+     %volume = OpVariable %_ptr_UniformConstant_type_3d_image UniformConstant
+        %sky = OpVariable %_ptr_UniformConstant_type_cube_image UniformConstant
+      %skies = OpVariable %_ptr_UniformConstant_type_cube_image_array UniformConstant
+        %ids = OpVariable %_ptr_UniformConstant_type_2d_image_1 UniformConstant
+      %typed = OpVariable %_ptr_UniformConstant_type_buffer_image UniformConstant
+        %raw = OpVariable %_ptr_Uniform_type_ByteAddressBuffer Uniform
+      %items = OpVariable %_ptr_Uniform_type_StructuredBuffer_Item Uniform
+     %target = OpVariable %_ptr_UniformConstant_type_2d_image_2 UniformConstant
+   %counters = OpVariable %_ptr_UniformConstant_type_buffer_image_0 UniformConstant
+ %raw_target = OpVariable %_ptr_Uniform_type_RWByteAddressBuffer Uniform
+%item_target = OpVariable %_ptr_Uniform_type_RWStructuredBuffer_Item Uniform
+%linear_clamp = OpVariable %_ptr_UniformConstant_type_sampler UniformConstant
+   %Settings = OpVariable %_ptr_Uniform_type_Settings Uniform
+%gl_FragCoord = OpVariable %_ptr_Input_v4float Input
+%in_var_COLOR0 = OpVariable %_ptr_Input_v4float Input
+%in_var_TEXCOORD0 = OpVariable %_ptr_Input_v2float Input
+%in_var_TEXCOORD1 = OpVariable %_ptr_Input_v2float Input
+%in_var_TEXCOORD2 = OpVariable %_ptr_Input_uint Input
+%gl_FrontFacing = OpVariable %_ptr_Input_bool Input
+%out_var_SV_Target0 = OpVariable %_ptr_Output_v4float Output
+     %uint_6 = OpConstant %uint 6
+        %123 = OpConstantNull %v4float
+       %main = OpFunction %void None %114
+        %124 = OpLabel
+        %125 = OpLoad %v4float %gl_FragCoord
+        %126 = OpLoad %v4float %in_var_COLOR0
+        %127 = OpLoad %v2float %in_var_TEXCOORD0
+        %128 = OpLoad %v2float %in_var_TEXCOORD1
+        %129 = OpLoad %uint %in_var_TEXCOORD2
+        %130 = OpLoad %bool %gl_FrontFacing
+        %131 = OpLoad %type_1d_image %line_texture
+        %132 = OpLoad %type_sampler %linear_clamp
+        %133 = OpCompositeExtract %float %127 0
+        %134 = OpSampledImage %type_sampled_image %131 %132
+        %135 = OpImageSampleImplicitLod %v4float %134 %133 None
+        %136 = OpVectorTimesScalar %v4float %135 %float_2
+        %137 = OpLoad %type_2d_image %color_texture
+        %138 = OpLoad %type_sampler %linear_clamp
+        %139 = OpSampledImage %type_sampled_image_0 %137 %138
+        %140 = OpImageSampleImplicitLod %v4float %139 %127 None
+        %141 = OpVectorTimesScalar %v4float %140 %float_3
+        %142 = OpFAdd %v4float %136 %141
+        %143 = OpLoad %type_2d_image_array %layers
+        %144 = OpLoad %type_sampler %linear_clamp
+        %145 = OpCompositeExtract %float %127 1
+        %146 = OpCompositeConstruct %v3float %133 %145 %float_1
+        %147 = OpSampledImage %type_sampled_image_1 %143 %144
+        %148 = OpImageSampleImplicitLod %v4float %147 %146 None
+        %149 = OpVectorTimesScalar %v4float %148 %float_4
+        %150 = OpFAdd %v4float %142 %149
+        %151 = OpVectorShuffle %v2float %125 %125 0 1
+        %152 = OpConvertFToS %v2int %151
+        %153 = OpLoad %type_2d_image_0 %samples
+        %154 = OpImageFetch %v4float %153 %152 Sample %int_0
+        %155 = OpVectorTimesScalar %v4float %154 %float_5
+        %156 = OpFAdd %v4float %150 %155
+        %157 = OpLoad %type_3d_image %volume
+        %158 = OpLoad %type_sampler %linear_clamp
+        %159 = OpVectorShuffle %v3float %126 %126 0 1 2
+        %160 = OpSampledImage %type_sampled_image_2 %157 %158
+        %161 = OpImageSampleImplicitLod %v4float %160 %159 None
+        %162 = OpVectorTimesScalar %v4float %161 %float_6
+        %163 = OpFAdd %v4float %156 %162
+        %164 = OpLoad %type_cube_image %sky
+        %165 = OpLoad %type_sampler %linear_clamp
+        %166 = OpSampledImage %type_sampled_image_3 %164 %165
+        %167 = OpImageSampleImplicitLod %v4float %166 %159 None
+        %168 = OpVectorTimesScalar %v4float %167 %float_7
+        %169 = OpFAdd %v4float %163 %168
+        %170 = OpLoad %type_cube_image_array %skies
+        %171 = OpLoad %type_sampler %linear_clamp
+        %172 = OpSampledImage %type_sampled_image_4 %170 %171
+        %173 = OpImageSampleImplicitLod %v4float %172 %126 None
+        %174 = OpVectorTimesScalar %v4float %173 %float_8
+        %175 = OpFAdd %v4float %169 %174
+        %176 = OpCompositeExtract %float %125 0
+        %177 = OpCompositeExtract %float %125 1
+        %178 = OpConvertFToS %int %176
+        %179 = OpConvertFToS %int %177
+        %180 = OpCompositeConstruct %v3int %178 %179 %int_0
+        %181 = OpVectorShuffle %v2int %180 %180 0 1
+        %182 = OpLoad %type_2d_image_1 %ids
+        %183 = OpImageFetch %v4uint %182 %181 Lod %int_0
+        %184 = OpConvertUToF %v4float %183
+        %185 = OpVectorTimesScalar %v4float %184 %float_9
+        %186 = OpFAdd %v4float %175 %185
+        %187 = OpBitcast %int %129
+        %188 = OpLoad %type_buffer_image %typed
+        %189 = OpImageFetch %v4float %188 %187 None
+        %190 = OpVectorTimesScalar %v4float %189 %float_10
+        %191 = OpFAdd %v4float %186 %190
+        %192 = OpAccessChain %_ptr_Uniform_uint %raw %uint_0 %uint_4
+        %193 = OpLoad %uint %192
+        %194 = OpAccessChain %_ptr_Uniform_uint %raw %uint_0 %uint_5
+        %195 = OpLoad %uint %194
+        %196 = OpAccessChain %_ptr_Uniform_uint %raw %uint_0 %uint_6
+        %197 = OpLoad %uint %196
+        %198 = OpAccessChain %_ptr_Uniform_uint %raw %uint_0 %uint_7
+        %199 = OpLoad %uint %198
+        %200 = OpCompositeConstruct %v4uint %193 %195 %197 %199
+        %201 = OpBitcast %v4float %200
+        %202 = OpVectorTimesScalar %v4float %201 %float_11
+        %203 = OpFAdd %v4float %191 %202
+        %204 = OpAccessChain %_ptr_Uniform_v4float %items %int_0 %uint_2 %int_0
+        %205 = OpLoad %v4float %204
+        %206 = OpVectorTimesScalar %v4float %205 %float_12
+        %207 = OpFAdd %v4float %203 %206
+        %208 = OpLoad %type_2d_image_2 %target
+        %209 = OpImageRead %v4float %208 %152 None
+        %210 = OpVectorTimesScalar %v4float %209 %float_13
+        %211 = OpFAdd %v4float %207 %210
+        %212 = OpLoad %type_buffer_image_0 %counters
+        %213 = OpImageRead %v4uint %212 %int_3 None
+        %214 = OpCompositeExtract %uint %213 0
+        %215 = OpConvertUToF %float %214
+        %216 = OpFMul %float %215 %float_14
+        %217 = OpCompositeConstruct %v4float %216 %216 %216 %216
+        %218 = OpFAdd %v4float %211 %217
+        %219 = OpAccessChain %_ptr_Uniform_uint %raw_target %uint_0 %uint_1
+        %220 = OpLoad %uint %219
+        %221 = OpBitcast %float %220
+        %222 = OpFMul %float %221 %float_15
+        %223 = OpCompositeConstruct %v4float %222 %222 %222 %222
+        %224 = OpFAdd %v4float %218 %223
+        %225 = OpAccessChain %_ptr_Uniform_v4float %item_target %int_0 %uint_1 %int_0
+        %226 = OpLoad %v4float %225
+        %227 = OpVectorTimesScalar %v4float %226 %float_16
+        %228 = OpFAdd %v4float %224 %227
+        %229 = OpAccessChain %_ptr_Uniform_v4float %Settings %int_0
+        %230 = OpLoad %v4float %229
+        %231 = OpVectorTimesScalar %v4float %230 %float_17
+        %232 = OpFAdd %v4float %228 %231
+        %233 = OpAccessChain %_ptr_Uniform_v2float %Settings %int_2
+        %234 = OpLoad %v2float %233
+        %235 = OpVectorTimesScalar %v2float %234 %float_18
+        %236 = OpVectorShuffle %v2float %232 %232 0 1
+        %237 = OpFAdd %v2float %236 %235
+        %238 = OpVectorTimesScalar %v2float %128 %float_19
+        %239 = OpVectorShuffle %v2float %237 %123 0 1
+        %240 = OpFAdd %v2float %239 %238
+        %241 = OpVectorShuffle %v4float %232 %240 4 5 2 3
+        %242 = OpSelect %float %130 %float_1 %float_0_5
+        %243 = OpVectorTimesScalar %v4float %241 %242
+        %244 = OpLoad %type_2d_image_2 %target
+               OpImageWrite %244 %85 %243 None
+        %245 = OpLoad %type_buffer_image_0 %counters
+               OpImageWrite %245 %uint_1 %uint_5 None
+        %246 = OpAccessChain %_ptr_Uniform_uint %raw_target %uint_0 %uint_2
+               OpStore %246 %uint_7
+        %247 = OpVectorShuffle %v2float %243 %243 0 1
+        %248 = OpAccessChain %_ptr_Uniform_v2float %item_target %int_0 %uint_3 %int_1
+               OpStore %248 %247
+               OpStore %out_var_SV_Target0 %243
+               OpReturn
+               OpFunctionEnd

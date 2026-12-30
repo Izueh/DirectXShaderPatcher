@@ -1,0 +1,72 @@
+# Extends a tone curve above 1 for HDR, and adds two clamps that a UNORM render
+# target did implicitly.
+version: 1
+meta: { name: Material HDR }
+env:
+  added_set: 7 # Descriptor set of the added resources.
+steps:
+  - kind: add_resource
+    name: add_settings
+    cbuffers:
+      - handle: settings
+        set: added_set
+        binding: 13
+        size: 48
+        type: Settings
+        fields:
+          - { name: display_mode, type: U32, offset: 32 }
+  - kind: declare_function
+    name: material_curve
+    params: [vanilla, color]
+    emit:
+      - { name: offset, opcode: FSub, operands: [{ capture: color }, { constant: 0.0892318 }] }
+      - { name: tangent, opcode: mad, operands: [{ capture: offset }, { constant: 0.5997505 }, { constant: 0.05076224 }] }
+      - { name: exponent, opcode: FMul, operands: [{ opcode: GLSL.Log2, operands: [{ opcode: GLSL.NMax, operands: [{ capture: tangent }, { constant: 0 }] }] }, { constant: 0.90909094 }] }
+      - { name: hdr, opcode: IEqual, operands: [{ cbuffer_field: { handle: settings, field: display_mode } }, { constant: 1 }] }
+      - { name: extended, opcode: GLSL.NMax, operands: [{ opcode: GLSL.NMax, operands: [{ capture: vanilla }, { constant: 0 }] }, { opcode: GLSL.Exp2, operands: [{ capture: exponent }] }] }
+    return: { opcode: Select, operands: [{ capture: hdr }, { capture: extended }, { opcode: saturate, operands: [{ capture: vanilla }] }] }
+  - kind: apply_rule
+    name: hable
+    required: false
+    match_mode: match_all
+    rule:
+      match:
+        opcode: saturate
+        capture: clamped
+        operands:
+          - opcode: FMul
+            capture: curve
+            operands:
+              - opcode: FSub
+                operands:
+                  - opcode: FDiv
+                    operands:
+                      - opcode: FAdd
+                        operands:
+                          - { opcode: FMul, operands: [{ opcode: FMul, operands: [{ capture: color }, { constant: 2 }] }] }
+                          - { constant: 0.004 }
+                  - { constant: 0.06666667 }
+              - { constant: 1.3790643 }
+      emit:
+        - { function: material_curve, operands: [{ capture: curve }, { capture: color }], replace_captured: clamped }
+  # The light buffer is a float target instead of UNORM, so negative values must
+  # be clamped here.
+  - kind: apply_rule
+    name: light_buffer
+    required: false
+    match_mode: match_all
+    rule:
+      match: { opcode: ImageSampleImplicitLod, capture: light, operands: [{ resource: { set: 0, binding: 14 } }] }
+      emit:
+        - { opcode: GLSL.NMax, operands: [{ capture: light }, { constant: 0 }], replace_captured: light }
+  # pow of a negative base gives NaN, which a UNORM target stores as 0. NMax
+  # replaces the NaN, and exp2 of the result is 0.
+  - kind: apply_rule
+    name: power
+    required: false
+    match_mode: match_all
+    rule:
+      match: { opcode: GLSL.Pow, capture: power, operands: [{ capture: base }, { capture: exponent }] }
+      emit:
+        - { name: scaled, opcode: FMul, operands: [{ opcode: GLSL.Log2, operands: [{ capture: base }] }, { capture: exponent }] }
+        - { opcode: GLSL.Exp2, operands: [{ opcode: GLSL.NMax, operands: [{ capture: scaled }, { constant: -1e30 }] }], replace_captured: power }
